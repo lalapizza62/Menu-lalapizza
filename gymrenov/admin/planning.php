@@ -4,6 +4,18 @@ require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/layout.php';
 $a = require_admin();
 
+if (is_post() && post('action') === 'stop_series') {
+    csrf_check();
+    $sr = one('SELECT * FROM series WHERE id = ?', [post('series_id')]);
+    if ($sr) {
+        $from = date('Y-m-d');
+        $n = q("DELETE FROM interventions WHERE series_id = ? AND date >= ? AND status = 'planned'", [$sr['id'], $from])->rowCount();
+        q('UPDATE series SET active = 0, until = ? WHERE id = ?', [date('Y-m-d', strtotime('-1 day')), $sr['id']]);
+        flash("Série arrêtée : $n intervention(s) à venir supprimée(s). Les interventions passées sont conservées.", 'info');
+    }
+    redirect('planning.php' . (get('client') ? '?client=' . (int) get('client') : ''));
+}
+
 if (is_post()) {
     csrf_check();
     $cid = (int) post('client_id');
@@ -14,28 +26,28 @@ if (is_post()) {
         redirect('planning.php');
     }
     if ($time !== '' && !preg_match('/^\d{2}:\d{2}$/', $time)) $time = '';
-    $dates = [$date];
-    if ($repeat !== 'none' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) && $until > $date) {
-        $step = ['7' => '+7 days', '14' => '+14 days', '21' => '+21 days', 'month' => '+1 month', '2month' => '+2 months', '3month' => '+3 months'][$repeat] ?? null;
-        if ($step) {
-            $base = new DateTime($date); $i = 1;
-            while (count($dates) < 160) {
-                // n-ième occurrence calculée depuis la date de départ
-                $d = clone $base;
-                for ($k = 0; $k < $i; $k++) $d->modify($step);
-                if ($d->format('Y-m-d') > $until) break;
-                $dates[] = $d->format('Y-m-d'); $i++;
-            }
-        }
-    }
-    $series = count($dates) > 1 ? bin2hex(random_bytes(6)) : null;
     db()->beginTransaction();
-    foreach ($dates as $d) {
+    if (isset(REPEATS[$repeat])) {
+        $open = post('forever') === '1';
+        if (!$open && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) || $until <= $date)) {
+            db()->rollBack();
+            flash('Pour une série, indiquez une date de fin après la première date, ou cochez « sans date de fin ».', 'err');
+            redirect('planning.php#new');
+        }
+        $sid = bin2hex(random_bytes(6));
+        q('INSERT INTO series(id, client_id, step, start_date, until, time, title, details, last_n, active, created_at) VALUES(?,?,?,?,?,?,?,?,0,1,?)',
+          [$sid, $cid, $repeat, $date, $open ? null : $until, $time ?: null, $title, $details, now()]);
         q('INSERT INTO interventions(client_id, date, time, title, details, status, series_id, created_at) VALUES(?,?,?,?,?,?,?,?)',
-          [$cid, $d, $time ?: null, $title, $details, 'planned', $series, now()]);
+          [$cid, $date, $time ?: null, $title, $details, 'planned', $sid, now()]);
+        $n = 1 + fill_series(one('SELECT * FROM series WHERE id = ?', [$sid]));
+        db()->commit();
+        flash("Série créée : $n interventions « " . REPEATS[$repeat][0] . ' »' . ($open ? ', prolongée automatiquement sans fin.' : ' jusqu’au ' . fr_short($until) . '.'));
+    } else {
+        q('INSERT INTO interventions(client_id, date, time, title, details, status, created_at) VALUES(?,?,?,?,?,?,?)',
+          [$cid, $date, $time ?: null, $title, $details, 'planned', now()]);
+        db()->commit();
+        flash('Intervention planifiée.');
     }
-    db()->commit();
-    flash(count($dates) > 1 ? count($dates) . ' interventions planifiées (série).' : 'Intervention planifiée.');
     redirect('planning.php?m=' . substr($date, 0, 7) . (get('client') ? '&client=' . (int) get('client') : ''));
 }
 
@@ -59,6 +71,32 @@ shell_start('admin', 'Planning', 'planning', $a);
 
 <?php render_calendar($y, $m, $events, 'admin', $filter ? 'client=' . $filter : ''); ?>
 
+<?php
+$series = all('SELECT s.*, c.company, (SELECT MIN(date) FROM interventions i WHERE i.series_id = s.id AND i.status = \'planned\' AND i.date >= ?) AS next_date,
+               (SELECT COUNT(*) FROM interventions i WHERE i.series_id = s.id AND i.date >= ?) AS remaining
+               FROM series s JOIN clients c ON c.id = s.client_id WHERE s.active = 1' . ($filter ? ' AND s.client_id = ?' : '') . ' ORDER BY c.company COLLATE NOCASE, s.start_date',
+               $filter ? [date('Y-m-d'), date('Y-m-d'), $filter] : [date('Y-m-d'), date('Y-m-d')]);
+if ($series): ?>
+<section class="card" style="margin-top:22px">
+  <div class="card-h"><h2><?= icon('refresh') ?> Séries récurrentes en cours</h2></div>
+  <div class="list">
+    <?php foreach ($series as $sr): ?>
+      <div class="item" style="grid-template-columns:1fr auto">
+        <div>
+          <h4><?= e($sr['company']) ?> · <?= e($sr['title']) ?></h4>
+          <p><?= e(series_label($sr['id'])) ?><?= $sr['time'] ? ' · ' . e(substr($sr['time'], 0, 5)) : '' ?> · depuis le <?= e(fr_short($sr['start_date'])) ?><?= $sr['next_date'] ? ' · prochaine : ' . e(fr_date($sr['next_date'], true)) : '' ?></p>
+        </div>
+        <form method="post" class="row-actions">
+          <?= csrf_field() ?><input type="hidden" name="action" value="stop_series"><input type="hidden" name="series_id" value="<?= e($sr['id']) ?>">
+          <?php if ($sr['next_date']): ?><a class="btn ghost sm" href="intervention.php?id=<?= (int) val('SELECT id FROM interventions WHERE series_id = ? AND date = ? LIMIT 1', [$sr['id'], $sr['next_date']]) ?>">Modifier</a><?php endif; ?>
+          <button class="btn danger sm" type="submit" data-confirm="Arrêter cette série ? Les <?= (int) $sr['remaining'] ?> interventions à venir seront supprimées, l’historique est conservé.">Arrêter</button>
+        </form>
+      </div>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+
 <form class="card" id="new" method="post" style="margin-top:22px">
   <?= csrf_field() ?>
   <div class="card-h"><h2><?= icon('plus') ?> Planifier une intervention</h2></div>
@@ -74,12 +112,13 @@ shell_start('admin', 'Planning', 'planning', $a);
   <div class="grid g2">
     <div class="field"><label class="f" for="rp">Répéter</label>
       <select id="rp" name="repeat">
-        <option value="none">Une seule fois</option><option value="7">Toutes les semaines</option><option value="14">Tous les 15 jours</option>
-        <option value="21">Toutes les 3 semaines</option><option value="month">Tous les mois</option><option value="2month">Tous les 2 mois</option><option value="3month">Tous les trimestres</option>
+        <option value="none">Une seule fois</option>
+        <?php foreach (REPEATS as $k => [$l]): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach; ?>
       </select></div>
     <div class="field"><label class="f" for="un">Jusqu’au</label><input id="un" type="date" name="until" value="<?= e(date('Y-m-d', strtotime('+6 months'))) ?>"></div>
   </div>
-  <p class="hint" style="margin:-6px 0 16px">Pour une série, chaque date reste modifiable une par une ensuite (détail, heure, compte rendu).</p>
+  <label class="switch field"><input type="checkbox" name="forever" value="1" id="fv" onchange="document.getElementById('un').disabled=this.checked"><span class="tr"></span> Sans date de fin : la série se prolonge toute seule (toujours un an d’avance)</label>
+  <p class="hint" style="margin:-6px 0 16px">La première date fixe le jour : par exemple un mardi, puis tous les 15 jours le mardi. Chaque date reste ensuite modifiable une par une, et on peut appliquer un changement à toutes les suivantes.</p>
   <button class="btn" type="submit">Planifier</button>
   <?php endif; ?>
 </form>

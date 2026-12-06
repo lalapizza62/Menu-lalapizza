@@ -138,6 +138,7 @@ function require_admin(): array
     if (!is_installed()) redirect(url('install.php'));
     $a = current_admin();
     if (!$a) redirect(url('admin/login.php'));
+    extend_series();
     return $a;
 }
 function current_client(): ?array
@@ -151,6 +152,7 @@ function require_client(bool $allowPwChange = false): array
     $c = current_client();
     if (!$c) redirect(url('espace/login.php'));
     if (!$allowPwChange && (int) $c['must_change_pw'] === 1) redirect(url('espace/compte.php?first=1'));
+    extend_series();
     return $c;
 }
 
@@ -292,3 +294,57 @@ function unread_messages_count(): int { return (int) val("SELECT COUNT(*) FROM m
 const FR_MONTHS_SHORT = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 /** Tri SQL des familles dans l'ordre logique (rameurs, SkiErg, vélos…) – alias de table « m ». */
 const FAM_ORDER = "CASE m.family WHEN 'rower' THEN 1 WHEN 'ski' THEN 2 WHEN 'bike' THEN 3 WHEN 'treadmill' THEN 4 WHEN 'strength' THEN 5 ELSE 6 END";
+
+// ---------- Séries récurrentes ----------
+const REPEATS = [
+    '7' => ['Toutes les semaines', 7, 'days'], '14' => ['Tous les 15 jours', 14, 'days'], '21' => ['Toutes les 3 semaines', 21, 'days'],
+    'month' => ['Tous les mois', 1, 'months'], '2month' => ['Tous les 2 mois', 2, 'months'], '3month' => ['Tous les 3 mois', 3, 'months'],
+    '6month' => ['Tous les 6 mois', 6, 'months'],
+];
+const SERIES_HORIZON_DAYS = 365; // les séries sans fin sont toujours remplies un an à l'avance
+
+/** Date de la n-ième occurrence (n = 0 : date de départ). Les mois gardent le même jour (ou le dernier jour du mois). */
+function nth_date(string $start, string $repeat, int $n): string
+{
+    [, $k, $unit] = REPEATS[$repeat];
+    $t = strtotime($start);
+    if ($unit === 'days') return date('Y-m-d', strtotime("+" . ($k * $n) . " days", $t));
+    $y = (int) date('Y', $t); $m = (int) date('n', $t) + $k * $n; $d = (int) date('j', $t);
+    $y += intdiv($m - 1, 12); $m = (($m - 1) % 12) + 1;
+    return sprintf('%04d-%02d-%02d', $y, $m, min($d, cal_days($y, $m)));
+}
+function cal_days(int $y, int $m): int { return (int) date('t', mktime(0, 0, 0, $m, 1, $y)); }
+
+/** Crée les interventions manquantes d'une série jusqu'à sa date de fin (ou un an à l'avance si elle est sans fin). */
+function fill_series(array $s): int
+{
+    $limit = $s['until'] ?: date('Y-m-d', strtotime('+' . SERIES_HORIZON_DAYS . ' days'));
+    $n = (int) $s['last_n']; $added = 0;
+    while ($added < 400) {
+        $d = nth_date($s['start_date'], $s['step'], $n + 1);
+        if ($d > $limit) break;
+        $n++;
+        q('INSERT INTO interventions(client_id, date, time, title, details, status, series_id, created_at) VALUES(?,?,?,?,?,?,?,?)',
+          [$s['client_id'], $d, $s['time'], $s['title'], $s['details'], 'planned', $s['id'], now()]);
+        $added++;
+    }
+    if ($n !== (int) $s['last_n']) q('UPDATE series SET last_n = ? WHERE id = ?', [$n, $s['id']]);
+    return $added;
+}
+
+/** Prolonge automatiquement les séries sans date de fin (appelé à chaque ouverture de l'admin ou de l'espace client). */
+function extend_series(): void
+{
+    $horizon = date('Y-m-d', strtotime('+' . (SERIES_HORIZON_DAYS - 7) . ' days'));
+    foreach (all("SELECT * FROM series WHERE until IS NULL AND active = 1") as $s) {
+        if (nth_date($s['start_date'], $s['step'], (int) $s['last_n'] + 1) <= $horizon) fill_series($s);
+    }
+}
+
+function series_label(?string $seriesId): string
+{
+    if (!$seriesId) return '';
+    $s = one('SELECT * FROM series WHERE id = ?', [$seriesId]);
+    if (!$s) return 'Série';
+    return (REPEATS[$s['step']][0] ?? 'Série') . ($s['active'] ? ($s['until'] ? ' jusqu’au ' . fr_short($s['until']) : ' · sans fin') : ' · arrêtée');
+}

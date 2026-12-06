@@ -139,7 +139,7 @@ function render_calendar(int $y, int $m, array $events, string $mode, string $ba
       <div class="<?= $cls ?>">
         <span class="cal-num mono"><?= $d ?></span>
         <?php foreach ($evs as $ev):
-            $label = $mode === 'admin' ? ($ev['client_company'] ?? '') : $ev['title'];
+            $label = $mode === 'admin' ? ($ev['client_company'] ?? '') . ' · ' . $ev['title'] : $ev['title'];
             $lbl = ($ev['time'] ? '<small>' . e(substr($ev['time'], 0, 5)) . '</small>' : '') . e($label);
             $c = 'ev ev-' . e($ev['status']) . (!empty($ev['pending']) ? ' ev-pending' : '');
             if ($mode === 'admin'): ?>

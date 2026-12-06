@@ -55,6 +55,11 @@ CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, phone TEXT, company TEXT, body TEXT,
   is_read INTEGER DEFAULT 0, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS series (
+  id TEXT PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, step TEXT NOT NULL,
+  start_date TEXT NOT NULL, until TEXT, time TEXT, title TEXT, details TEXT, last_n INTEGER DEFAULT 0,
+  active INTEGER DEFAULT 1, created_at TEXT
+);
 CREATE TABLE IF NOT EXISTS login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, area TEXT, at TEXT);
 SQL);
 

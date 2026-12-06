@@ -23,6 +23,8 @@ if (is_post()) {
         if (post('series') === '1' && $iv['series_id']) {
             $n = q("UPDATE interventions SET time = ?, title = ?, details = ? WHERE series_id = ? AND date > ? AND status = 'planned' AND id <> ?",
                    [$time ?: null, $title, $details, $iv['series_id'], $iv['date'], $id])->rowCount();
+            // les prochaines dates créées automatiquement reprendront ces réglages
+            q('UPDATE series SET time = ?, title = ?, details = ? WHERE id = ?', [$time ?: null, $title, $details, $iv['series_id']]);
         }
         flash('Intervention enregistrée.' . ($n ? " $n intervention(s) suivante(s) de la série mises à jour." : ''));
         redirect($self);
@@ -66,6 +68,9 @@ if (is_post()) {
         $ids = $scope === 'following' && $iv['series_id']
             ? array_column(all('SELECT id FROM interventions WHERE series_id = ? AND date >= ?', [$iv['series_id'], $iv['date']]), 'id')
             : [$id];
+        if ($scope === 'following' && $iv['series_id']) {
+            q('UPDATE series SET active = 0, until = ? WHERE id = ?', [date('Y-m-d', strtotime($iv['date'] . ' -1 day')), $iv['series_id']]);
+        }
         foreach ($ids as $did) {
             foreach (all('SELECT file FROM intervention_photos WHERE intervention_id = ?', [$did]) as $p) delete_upload($p['file']);
             q('DELETE FROM interventions WHERE id = ?', [$did]);
@@ -90,7 +95,7 @@ shell_start('admin', $iv['company'], 'planning', $a);
   <a class="link" href="planning.php?m=<?= e(substr($iv['date'], 0, 7)) ?>">← Planning</a>
   <a class="link" href="client.php?id=<?= (int) $iv['cid'] ?>">Fiche client</a>
   <?= status_badge($iv['status']) ?>
-  <?php if ($iv['series_id']): ?><span class="badge b-info">Série · <?= $seriesCount ?> suivante<?= $seriesCount > 1 ? 's' : '' ?></span><?php endif; ?>
+  <?php if ($iv['series_id']): ?><span class="badge b-info"><?= e(series_label($iv['series_id'])) ?> · <?= $seriesCount ?> suivante<?= $seriesCount > 1 ? 's' : '' ?></span><?php endif; ?>
 </p>
 
 <?php if ($req): ?>
@@ -121,7 +126,7 @@ shell_start('admin', $iv['company'], 'planning', $a);
     <div class="card-h"><h2><?= icon('trash') ?> Supprimer</h2></div>
     <?php if ($iv['series_id']): ?>
       <div class="field"><label class="check"><input type="radio" name="scope" value="one" checked> Cette intervention uniquement</label></div>
-      <div class="field"><label class="check"><input type="radio" name="scope" value="following"> Celle-ci et toutes les suivantes de la série</label></div>
+      <div class="field"><label class="check"><input type="radio" name="scope" value="following"> Celle-ci et toutes les suivantes (arrête la série)</label></div>
     <?php else: ?><input type="hidden" name="scope" value="one"><p class="muted" style="margin-bottom:14px">Le compte rendu et les photos seront aussi supprimés.</p><?php endif; ?>
     <button class="btn danger" type="submit">Supprimer</button>
   </form>

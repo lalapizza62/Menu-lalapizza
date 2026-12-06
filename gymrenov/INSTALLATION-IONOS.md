@@ -46,6 +46,20 @@ Menu **Devis & intervention** (`/admin/app.php`) : ce sont les 4 étapes de l'ap
 
 Depuis une intervention du planning, le bouton « Fiches d'intervention dans l'appli » ouvre directement la bonne fiche.
 
+## Appli iPhone GymRénov (Xcode) synchronisée avec le site
+
+Ton appli iPhone et le site partagent les mêmes **clients**, **machines** et **interventions**, dans les deux sens.
+
+1. Sur le site (ordinateur ou téléphone) : **Administration → Appli iPhone → Générer le code de connexion**.
+2. Dans l'appli : **Accueil → Site GymRénov** (ou Identité ⚙︎ → Synchronisation avec le site). Colle l'**adresse du site** et le **code**, puis **Connecter**.
+3. C'est tout : l'appli reste connectée (code gardé dans le trousseau de l'iPhone) et se synchronise à l'ouverture, après chaque modification et chaque minute. Le voyant de l'accueil indique « SITE À JOUR ».
+
+- Premier branchement : les clients qui existent des deux côtés avec le même nom sont rapprochés, pas doublés.
+- Si une même fiche est modifiée des deux côtés, la modification la plus récente gagne.
+- Une intervention annulée sur le site disparaît de l'appli. Une suppression dans l'appli supprime aussi sur le site.
+- Devis, factures Qonto, contrats et inventaires restent dans l'appli (la clé Qonto de l'appli reste dans le téléphone). Une **sauvegarde complète** de l'appli est envoyée chaque jour sur le site. Les 20 dernières sont téléchargeables dans Administration → Appli iPhone.
+- Le site doit être en **https** (certificat SSL IONOS activé). Sinon l'iPhone refuse la connexion.
+
 ## Qonto (clé API)
 
 1. Sur ordinateur, connectez-vous à Qonto (app.qonto.com) avec le compte propriétaire.

@@ -94,12 +94,13 @@ SQL);
         if (!isset(table_columns($pdo, 'series')['days'])) $pdo->exec('ALTER TABLE series ADD COLUMN days TEXT');
         if ($ver >= 2) $pdo->exec('PRAGMA user_version = 3');
     }
+    if ($ver < 4) migrate_v4($pdo);
     if ($ver < 2) {
         // Lien entre le catalogue du site et les modèles de l'appli Devis / Intervention
         foreach (APP_MODEL_MAP as $appId => [$brand, $name]) {
             $pdo->prepare('UPDATE models SET app_id = ? WHERE app_id IS NULL AND brand = ? AND name = ?')->execute([$appId, $brand, $name]);
         }
-        $pdo->exec('PRAGMA user_version = 3');
+        $pdo->exec('PRAGMA user_version = 4');
     }
 }
 
@@ -174,4 +175,46 @@ function default_settings(): array
         'footer_text' => 'Nettoyage, désinfection et entretien de matériel sportif.',
         'legal_text' => '',
     ];
+}
+
+/**
+ * Version 4 : synchronisation avec l'appli iPhone. Chaque client, machine et intervention
+ * reçoit un identifiant stable (uuid) et une date de modification tenue à jour par SQLite
+ * lui-même (déclencheurs), quelle que soit la page du site qui fait la modification.
+ * Les suppressions sont notées dans sync_deleted pour être répercutées sur l'appli.
+ */
+const SYNC_TABLES = ['clients', 'equipment', 'interventions'];
+const SQL_UUID = "(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-8'||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))";
+const SQL_STAMP = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+
+function migrate_v4(PDO $pdo): void
+{
+    $pdo->exec('CREATE TABLE IF NOT EXISTS sync_deleted (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, uuid TEXT NOT NULL, at TEXT NOT NULL)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_sync_deleted_at ON sync_deleted(at)');
+    foreach (SYNC_TABLES as $t) {
+        $cols = table_columns($pdo, $t);
+        foreach (['uuid' => 'TEXT', 'updated_at' => 'TEXT', 'app_data' => 'TEXT'] as $c => $def) {
+            if (!isset($cols[$c])) $pdo->exec("ALTER TABLE $t ADD COLUMN $c $def");
+        }
+        $pdo->exec("UPDATE $t SET uuid = " . SQL_UUID . " WHERE uuid IS NULL OR uuid = ''");
+        $pdo->exec("UPDATE $t SET updated_at = " . SQL_STAMP . " WHERE updated_at IS NULL");
+        $pdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_{$t}_uuid ON $t(uuid)");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_{$t}_upd ON $t(updated_at)");
+        $pdo->exec("CREATE TRIGGER IF NOT EXISTS sync_{$t}_ins AFTER INSERT ON $t BEGIN
+            UPDATE $t SET uuid = COALESCE(NULLIF(NEW.uuid, ''), " . SQL_UUID . "), updated_at = " . SQL_STAMP . " WHERE id = NEW.id; END");
+        $pdo->exec("CREATE TRIGGER IF NOT EXISTS sync_{$t}_upd AFTER UPDATE ON $t WHEN NEW.updated_at IS OLD.updated_at BEGIN
+            UPDATE $t SET updated_at = " . SQL_STAMP . " WHERE id = NEW.id; END");
+        $kind = ['clients' => 'facility', 'equipment' => 'asset', 'interventions' => 'visit'][$t];
+        $pdo->exec("CREATE TRIGGER IF NOT EXISTS sync_{$t}_del AFTER DELETE ON $t WHEN OLD.uuid IS NOT NULL BEGIN
+            INSERT INTO sync_deleted(kind, uuid, at) VALUES('$kind', OLD.uuid, " . SQL_STAMP . "); END");
+    }
+    // Un compte rendu ou une photo modifié compte comme une modification de l'intervention.
+    foreach (['intervention_items', 'intervention_photos'] as $t) {
+        foreach (['INSERT' => 'NEW', 'UPDATE' => 'NEW', 'DELETE' => 'OLD'] as $ev => $row) {
+            $n = "sync_{$t}_" . strtolower($ev);
+            $pdo->exec("CREATE TRIGGER IF NOT EXISTS $n AFTER $ev ON $t BEGIN
+                UPDATE interventions SET updated_at = " . SQL_STAMP . " WHERE id = $row.intervention_id; END");
+        }
+    }
+    $pdo->exec('PRAGMA user_version = 4');
 }

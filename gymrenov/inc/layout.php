@@ -43,6 +43,7 @@ function shell_start(string $area, string $title, string $active, array $user): 
             ['demandes.php', 'inbox', 'Demandes', 'demandes', $pending],
             ['clients.php', 'users', 'Clients', 'clients', 0],
             ['qonto.php', 'bank', 'Qonto', 'qonto', 0],
+            ['appli.php', 'phone', 'Appli iPhone', 'appli', 0],
             ['modeles.php', 'machine', 'Catalogue machines', 'modeles', 0],
             ['site.php', 'image', 'Site vitrine', 'site', 0],
             ['messages.php', 'mail', 'Messages', 'messages', $unread],

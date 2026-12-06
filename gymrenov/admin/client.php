@@ -14,14 +14,18 @@ if (is_post()) {
     switch (post('action')) {
         case 'info':
             $email = mb_strtolower(post('email'));
-            if (post('company') === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) { flash('Nom et e-mail valide obligatoires.', 'err'); break; }
-            if (one('SELECT id FROM clients WHERE email = ? AND id <> ?', [$email, $id])) { flash('Cette adresse e-mail est déjà utilisée par un autre client.', 'err'); break; }
-            q('UPDATE clients SET company = ?, contact = ?, email = ?, phone = ?, address = ?, notes = ?, active = ? WHERE id = ?',
-              [mb_substr(post('company'), 0, 160), post('contact'), $email, post('phone'), post('address'), post('notes'), post('active') === '1' ? 1 : 0, $id]);
+            if (post('company') === '' || ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL))) { flash('Nom obligatoire et e-mail valide (ou vide).', 'err'); break; }
+            if ($email === '' && $c['password_hash']) { flash('Ce client a un accès à l’espace client : son e-mail (identifiant) ne peut pas être vide.', 'err'); break; }
+            if ($email !== '' && one('SELECT id FROM clients WHERE email = ? AND id <> ?', [$email, $id])) { flash('Cette adresse e-mail est déjà utilisée par un autre client.', 'err'); break; }
+            $street = post('street'); $zip = post('zip'); $city = post('city');
+            q('UPDATE clients SET company = ?, contact = ?, email = ?, phone = ?, address = ?, street = ?, zip = ?, city = ?, kind = ?, siren = ?, notes = ?, active = ? WHERE id = ?',
+              [mb_substr(post('company'), 0, 160), post('contact'), $email ?: null, post('phone'), trim($street . "\n" . trim($zip . ' ' . $city)), $street, $zip, $city,
+               post('kind') === 'part' ? 'part' : 'pro', post('siren'), post('notes'), post('active') === '1' ? 1 : 0, $id]);
             flash('Informations enregistrées.');
             break;
 
         case 'resetpw':
+            if (!$c['email']) { flash('Renseignez d’abord l’e-mail du client : c’est son identifiant de connexion.', 'err'); break; }
             $pw = post('password') ?: random_password();
             q('UPDATE clients SET password_hash = ?, must_change_pw = 1 WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $id]);
             $_SESSION['newpw'] = ['id' => $id, 'pw' => $pw];
@@ -76,10 +80,19 @@ if (is_post()) {
             if ($e) { delete_upload($e['photo']); q('DELETE FROM equipment WHERE id = ?', [$e['id']]); flash('Machine retirée.', 'info'); }
             redirect($self . '#materiel');
 
+        case 'doc_toggle':
+            q('UPDATE documents SET visible = 1 - visible WHERE id = ? AND client_id = ?', [(int) post('doc_id'), $id]);
+            redirect($self . '#documents');
+
+        case 'doc_del':
+            if ($d = one('SELECT * FROM documents WHERE id = ? AND client_id = ?', [(int) post('doc_id'), $id])) { delete_document_file($d['file']); q('DELETE FROM documents WHERE id = ?', [$d['id']]); flash('Document supprimé.', 'info'); }
+            redirect($self . '#documents');
+
         case 'delete':
             if (post('confirm_name') !== $c['company']) { flash('Pour supprimer, recopiez exactement le nom du client.', 'err'); break; }
             foreach (all('SELECT p.file FROM intervention_photos p JOIN interventions i ON i.id = p.intervention_id WHERE i.client_id = ?', [$id]) as $p) delete_upload($p['file']);
             foreach (all('SELECT photo FROM equipment WHERE client_id = ?', [$id]) as $p) delete_upload($p['photo']);
+            foreach (all('SELECT file FROM documents WHERE client_id = ?', [$id]) as $d) delete_document_file($d['file']);
             q('DELETE FROM clients WHERE id = ?', [$id]);
             flash('Client supprimé avec tout son historique.', 'info');
             redirect('clients.php');
@@ -90,6 +103,7 @@ if (is_post()) {
 $models = all('SELECT m.* FROM models m ORDER BY ' . FAM_ORDER . ', m.sort, m.brand, m.name');
 $equip = all('SELECT e.*, m.family, m.brand, m.name AS model_name, m.photo AS model_photo FROM equipment e LEFT JOIN models m ON m.id = e.model_id WHERE e.client_id = ? ORDER BY ' . FAM_ORDER . ', e.sort, e.id', [$id]);
 $ivs = all("SELECT i.*, (SELECT COUNT(*) FROM requests r WHERE r.intervention_id = i.id AND r.status = 'pending') AS pending FROM interventions i WHERE client_id = ? ORDER BY date DESC, time DESC LIMIT 60", [$id]);
+$docs = all('SELECT * FROM documents WHERE client_id = ? ORDER BY created_at DESC, id DESC', [$id]);
 $newpw = ($_SESSION['newpw']['id'] ?? 0) === $id ? $_SESSION['newpw']['pw'] : null;
 unset($_SESSION['newpw']);
 $fwOk = count(array_filter($equip, fn($r) => (int) $r['firmware_ok'] === 1));
@@ -100,6 +114,8 @@ shell_start('admin', $c['company'], 'clients', $a);
 <p class="row-actions" style="margin:-12px 0 20px">
   <a class="link" href="clients.php">← Clients</a>
   <a class="link" href="planning.php?client=<?= $id ?>#new">Planifier une intervention</a>
+  <a class="btn sm" href="app.php?c=<?= $id ?>"><?= icon('doc', 16) ?> Devis &amp; intervention</a>
+  <?php if (!empty($c['qonto_id'])): ?><span class="badge b-info">Lié à Qonto</span><?php endif; ?>
   <?= $c['active'] ? '<span class="badge b-ok">Accès actif</span>' : '<span class="badge b-refused">Accès désactivé</span>' ?>
   <?php if ($c['last_login']): ?><span class="badge">Dernière connexion : <?= e(fr_short($c['last_login'])) ?></span><?php endif; ?>
 </p>
@@ -124,10 +140,19 @@ shell_start('admin', $c['company'], 'clients', $a);
     <div class="grid g2">
       <div class="field"><label class="f" for="co">Box / salle</label><input id="co" type="text" name="company" required value="<?= e($c['company']) ?>"></div>
       <div class="field"><label class="f" for="ct">Contact</label><input id="ct" type="text" name="contact" value="<?= e($c['contact']) ?>"></div>
-      <div class="field"><label class="f" for="em">E-mail (identifiant)</label><input id="em" type="email" name="email" required value="<?= e($c['email']) ?>"></div>
+      <div class="field"><label class="f" for="em">E-mail (identifiant de l’espace client)</label><input id="em" type="email" name="email" value="<?= e($c['email']) ?>"></div>
       <div class="field"><label class="f" for="ph">Téléphone</label><input id="ph" type="tel" name="phone" value="<?= e($c['phone']) ?>"></div>
     </div>
-    <div class="field"><label class="f" for="ad">Adresse</label><textarea id="ad" name="address" rows="2"><?= e($c['address']) ?></textarea></div>
+    <?php $street = $c['street'] ?? ''; if ($street === '' && !$c['zip'] && !$c['city']) $street = str_replace(["\r", "\n"], ' ', (string) $c['address']); ?>
+    <div class="field"><label class="f" for="ad">Adresse (rue)</label><input id="ad" type="text" name="street" value="<?= e($street) ?>"></div>
+    <div class="grid" style="grid-template-columns:1fr 2fr">
+      <div class="field"><label class="f" for="zp">Code postal</label><input id="zp" type="text" name="zip" inputmode="numeric" value="<?= e($c['zip']) ?>"></div>
+      <div class="field"><label class="f" for="ci">Ville</label><input id="ci" type="text" name="city" value="<?= e($c['city']) ?>"></div>
+    </div>
+    <div class="grid g2">
+      <div class="field"><label class="f" for="ki">Type</label><select id="ki" name="kind"><option value="pro">Professionnel</option><option value="part"<?= ($c['kind'] ?? '') === 'part' ? ' selected' : '' ?>>Particulier</option></select></div>
+      <div class="field"><label class="f" for="si">SIREN</label><input id="si" type="text" name="siren" inputmode="numeric" value="<?= e($c['siren']) ?>"></div>
+    </div>
     <div class="field"><label class="f" for="no">Notes internes (non visibles par le client)</label><textarea id="no" name="notes" rows="3"><?= e($c['notes']) ?></textarea></div>
     <label class="switch field"><input type="checkbox" name="active" value="1"<?= $c['active'] ? ' checked' : '' ?>><span class="tr"></span> Accès à l’espace client autorisé</label>
     <div><button class="btn" type="submit">Enregistrer</button></div>
@@ -136,9 +161,10 @@ shell_start('admin', $c['company'], 'clients', $a);
     <form class="card" method="post">
       <?= csrf_field() ?><input type="hidden" name="action" value="resetpw"><input type="hidden" name="id" value="<?= $id ?>">
       <div class="card-h"><h2><?= icon('lock') ?> Mot de passe</h2></div>
-      <p class="muted" style="margin-bottom:12px">Génère un nouveau mot de passe provisoire (le client devra le changer).</p>
+      <p class="muted" style="margin-bottom:12px"><?= $c['password_hash'] ? 'Génère un nouveau mot de passe provisoire (le client devra le changer).' : '<b>Pas encore d’accès à l’espace client.</b> Renseignez son e-mail puis créez un mot de passe provisoire.' ?></p>
       <div class="row-actions"><input id="npw" type="text" name="password" placeholder="Automatique si vide" style="max-width:240px"><button type="button" class="btn ghost sm" data-genpw="npw">Générer</button></div>
-      <button class="btn ghost" type="submit" style="margin-top:12px" data-confirm="Remplacer le mot de passe actuel du client ?">Réinitialiser</button>
+      <?php if ($c['password_hash']): ?><button class="btn ghost" type="submit" style="margin-top:12px" data-confirm="Remplacer le mot de passe actuel du client ?">Réinitialiser</button>
+      <?php else: ?><button class="btn" type="submit" style="margin-top:12px"<?= $c['email'] ? '' : ' disabled' ?>>Créer l’accès à l’espace client</button><?php endif; ?>
     </form>
     <div class="stats" style="grid-template-columns:1fr 1fr;margin:0">
       <?= lcd('Machines', (string) count($equip)) ?>
@@ -215,6 +241,24 @@ shell_start('admin', $c['company'], 'clients', $a);
       <div><h4><?= e($iv['title']) ?></h4><p><?= e(ucfirst(FR_DAYS[(int) date('w', $t)])) ?><?= $iv['time'] ? ' · ' . e(substr($iv['time'], 0, 5)) : '' ?><?= $iv['series_id'] ? ' · série' : '' ?></p></div>
       <div class="row-actions"><?= $iv['pending'] ? '<span class="badge b-pending">Demande</span>' : '' ?><?= status_badge($iv['status']) ?></div>
     </a>
+  <?php endforeach; ?>
+</div>
+<?php endif; ?>
+
+<!-- ============ Documents ============ -->
+<h2 class="section-t" id="documents"><?= icon('doc', 24) ?> Documents (devis, rapports)</h2>
+<?php if (!$docs): ?><p class="empty">Aucun document. Les devis PDF et rapports créés dans <a class="link" href="app.php?c=<?= $id ?>">Devis &amp; intervention</a> apparaissent ici et dans l’espace du client.</p><?php else: ?>
+<div class="list">
+  <?php foreach ($docs as $d): $ts = strtotime($d['created_at']); ?>
+    <div class="item">
+      <span class="datebox"><b><?= date('d', $ts) ?></b><small><?= e(FR_MONTHS_SHORT[(int) date('n', $ts)]) ?> <?= date('y', $ts) ?></small></span>
+      <div><h4><?= e($d['title'] ?: DOC_TYPES[$d['type']] ?? 'Document') ?></h4><p><?= e(DOC_TYPES[$d['type']] ?? '') ?><?= $d['amount'] ? ' · ' . e($d['amount']) : '' ?> · <?= $d['visible'] ? 'visible par le client' : 'masqué au client' ?></p></div>
+      <div class="row-actions">
+        <a class="btn ghost sm" href="../doc.php?id=<?= (int) $d['id'] ?>" target="_blank" rel="noopener"><?= icon('download', 16) ?> PDF</a>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="doc_toggle"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="doc_id" value="<?= (int) $d['id'] ?>"><button class="btn ghost sm" type="submit"><?= $d['visible'] ? 'Masquer' : 'Montrer' ?></button></form>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="doc_del"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="doc_id" value="<?= (int) $d['id'] ?>"><button class="btn danger sm" type="submit" data-confirm="Supprimer ce document ?"><?= icon('trash', 14) ?></button></form>
+      </div>
+    </div>
   <?php endforeach; ?>
 </div>
 <?php endif; ?>

@@ -11,7 +11,7 @@ define('APP_DIR', dirname(__DIR__));
 define('DATA_DIR', APP_DIR . '/data');
 define('UPLOAD_DIR', APP_DIR . '/uploads');
 define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
-define('APP_VERSION', '1.0.0');
+define('APP_VERSION', '2.0.0');
 
 date_default_timezone_set('Europe/Paris');
 mb_internal_encoding('UTF-8');
@@ -254,6 +254,38 @@ function resize_image(string $src, string $dest, string $ext, int $max): bool
     };
     return (bool) $ok;
 }
+
+/** Enregistre une image reçue en data:URL (photos prises dans l'appli). Retourne le chemin relatif ou null. */
+function save_data_image(string $dataUrl, string $subdir): ?string
+{
+    if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $dataUrl)) return null;
+    $bin = base64_decode(substr($dataUrl, strpos($dataUrl, ',') + 1), true);
+    if ($bin === false || strlen($bin) > 15 * 1024 * 1024) return null;
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($bin) ?: '';
+    if (!isset(IMG_TYPES[$mime]) || $mime === 'image/gif') return null;
+    $dir = UPLOAD_DIR . '/' . $subdir;
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    $name = date('Ymd-His') . '-' . bin2hex(random_bytes(5)) . '.' . IMG_TYPES[$mime];
+    if (file_put_contents($dir . '/' . $name, $bin) === false) return null;
+    @chmod($dir . '/' . $name, 0644);
+    return 'uploads/' . $subdir . '/' . $name;
+}
+
+/** Documents PDF (devis, rapports) : rangés dans data/docs, inaccessibles directement depuis le web. */
+function save_pdf_document(string $base64): ?string
+{
+    $bin = base64_decode(preg_replace('#^data:application/pdf;[^,]*,#', '', $base64), true);
+    if ($bin === false || !str_starts_with($bin, '%PDF') || strlen($bin) > 40 * 1024 * 1024) return null;
+    $dir = DATA_DIR . '/docs';
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    $name = date('Ymd-His') . '-' . bin2hex(random_bytes(8)) . '.pdf';
+    return file_put_contents($dir . '/' . $name, $bin) === false ? null : $name;
+}
+function delete_document_file(?string $name): void
+{
+    if ($name && preg_match('/^[\w.-]+\.pdf$/', $name) && is_file(DATA_DIR . '/docs/' . $name)) @unlink(DATA_DIR . '/docs/' . $name);
+}
+const DOC_TYPES = ['devis' => 'Devis', 'rapport' => 'Rapport d’intervention', 'facture' => 'Facture'];
 
 function delete_upload(?string $rel): void
 {

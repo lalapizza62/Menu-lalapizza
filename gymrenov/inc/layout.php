@@ -12,6 +12,14 @@ function head_tags(string $title): void
 <meta name="robots" content="noindex">
 <title><?= e($title) ?> · GymRénov</title>
 <link rel="icon" href="<?= url('assets/img/favicon.svg') ?>" type="image/svg+xml">
+<link rel="apple-touch-icon" href="<?= url('assets/img/icon-180.png') ?>">
+<?php if (is_file(dirname($_SERVER['SCRIPT_FILENAME']) . '/manifest.webmanifest')): ?>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="<?= str_contains(dirname($_SERVER['SCRIPT_FILENAME']), 'admin') ? 'GymRénov Pro' : 'GymRénov' ?>">
+<?php endif; ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -30,9 +38,11 @@ function shell_start(string $area, string $title, string $active, array $user): 
         $unread = unread_messages_count();
         $nav = [
             ['index.php', 'home', 'Tableau de bord', 'dash', 0],
+            ['app.php', 'doc', 'Devis & intervention', 'app', 0],
             ['planning.php', 'calendar', 'Planning', 'planning', 0],
             ['demandes.php', 'inbox', 'Demandes', 'demandes', $pending],
             ['clients.php', 'users', 'Clients', 'clients', 0],
+            ['qonto.php', 'bank', 'Qonto', 'qonto', 0],
             ['modeles.php', 'machine', 'Catalogue machines', 'modeles', 0],
             ['site.php', 'image', 'Site vitrine', 'site', 0],
             ['messages.php', 'mail', 'Messages', 'messages', $unread],
@@ -47,6 +57,7 @@ function shell_start(string $area, string $title, string $active, array $user): 
             ['planning.php', 'calendar', 'Mon planning', 'planning', $pending],
             ['historique.php', 'history', 'Historique', 'historique', 0],
             ['materiel.php', 'machine', 'Mon matériel', 'materiel', 0],
+            ['documents.php', 'doc', 'Mes documents', 'documents', 0],
             ['compte.php', 'user', 'Mon compte', 'compte', 0],
         ];
         $who = $user['company'];
@@ -84,6 +95,7 @@ function shell_start(string $area, string $title, string $active, array $user): 
     </div>
     <div class="topbar-right">
       <span class="clock lcd-mini" data-clock><?= date('H:i') ?></span>
+      <?php if ($area === 'client'): ?><a class="btn-icon only-mobile" href="compte.php" aria-label="Mon compte"><?= icon('user') ?></a><?php endif; ?>
       <a class="btn-icon only-mobile" href="logout.php" aria-label="Déconnexion"><?= icon('logout') ?></a>
     </div>
   </header>
@@ -92,7 +104,7 @@ function shell_start(string $area, string $title, string $active, array $user): 
 
 function short_label(string $l): string
 {
-    $map = ['Tableau de bord' => 'Accueil', 'Mon planning' => 'Planning', 'Mon matériel' => 'Matériel', 'Mon compte' => 'Compte', 'Catalogue machines' => 'Machines', 'Site vitrine' => 'Site'];
+    $map = ['Devis & intervention' => 'Devis', 'Mes documents' => 'Documents', 'Tableau de bord' => 'Accueil', 'Mon planning' => 'Planning', 'Mon matériel' => 'Matériel', 'Mon compte' => 'Compte', 'Catalogue machines' => 'Machines', 'Site vitrine' => 'Site'];
     return $map[$l] ?? $l;
 }
 

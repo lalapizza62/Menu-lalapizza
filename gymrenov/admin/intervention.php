@@ -33,6 +33,8 @@ if (is_post()) {
     if ($action === 'report') {
         db()->beginTransaction();
         q('UPDATE interventions SET report = ?, observations = ? WHERE id = ?', [post('report'), post('observations'), $id]);
+        $oldTasks = [];
+        foreach (all('SELECT equipment_id, tasks FROM intervention_items WHERE intervention_id = ?', [$id]) as $o) $oldTasks[(int) $o['equipment_id']] = $o['tasks'];
         q('DELETE FROM intervention_items WHERE intervention_id = ?', [$id]);
         $treated = $_POST['treated'] ?? []; $states = $_POST['state'] ?? []; $notes = $_POST['note'] ?? []; $fw = $_POST['fw'] ?? [];
         $syncState = post('sync_state') === '1';
@@ -40,7 +42,7 @@ if (is_post()) {
             $eid = (int) $eid;
             if (!one('SELECT id FROM equipment WHERE id = ? AND client_id = ?', [$eid, $iv['cid']])) continue;
             $st = isset(STATES[$states[$eid] ?? '']) ? $states[$eid] : 'ok';
-            q('INSERT INTO intervention_items(intervention_id, equipment_id, state, note) VALUES(?,?,?,?)', [$id, $eid, $st, mb_substr(trim((string) ($notes[$eid] ?? '')), 0, 500)]);
+            q('INSERT INTO intervention_items(intervention_id, equipment_id, state, note, tasks) VALUES(?,?,?,?,?)', [$id, $eid, $st, mb_substr(trim((string) ($notes[$eid] ?? '')), 0, 500), $oldTasks[$eid] ?? null]);
             if ($syncState) q('UPDATE equipment SET state = ? WHERE id = ?', [$st, $eid]);
             if (!empty($fw[$eid])) q('UPDATE equipment SET firmware_ok = 1, firmware_date = ? WHERE id = ?', [$iv['date'], $eid]);
         }
@@ -73,6 +75,7 @@ if (is_post()) {
         }
         foreach ($ids as $did) {
             foreach (all('SELECT file FROM intervention_photos WHERE intervention_id = ?', [$did]) as $p) delete_upload($p['file']);
+            foreach (all('SELECT id, file FROM documents WHERE intervention_id = ?', [$did]) as $d) { delete_document_file($d['file']); q('DELETE FROM documents WHERE id = ?', [$d['id']]); }
             q('DELETE FROM interventions WHERE id = ?', [$did]);
         }
         flash(count($ids) . ' intervention(s) supprimée(s).', 'info');
@@ -87,6 +90,7 @@ $items = [];
 foreach (all('SELECT * FROM intervention_items WHERE intervention_id = ?', [$id]) as $it) $items[$it['equipment_id']] = $it;
 $photos = all('SELECT * FROM intervention_photos WHERE intervention_id = ? ORDER BY id', [$id]);
 $req = one("SELECT * FROM requests WHERE intervention_id = ? AND status = 'pending'", [$id]);
+$rapport = one("SELECT id FROM documents WHERE intervention_id = ? AND type = 'rapport' ORDER BY id DESC LIMIT 1", [$id]);
 $seriesCount = $iv['series_id'] ? (int) val('SELECT COUNT(*) FROM interventions WHERE series_id = ? AND date > ?', [$iv['series_id'], $iv['date']]) : 0;
 
 shell_start('admin', $iv['company'], 'planning', $a);
@@ -94,6 +98,9 @@ shell_start('admin', $iv['company'], 'planning', $a);
 <p class="row-actions" style="margin:-12px 0 20px">
   <a class="link" href="planning.php?m=<?= e(substr($iv['date'], 0, 7)) ?>">← Planning</a>
   <a class="link" href="client.php?id=<?= (int) $iv['cid'] ?>">Fiche client</a>
+  <a class="btn sm" href="app.php?c=<?= (int) $iv['cid'] ?>&amp;i=<?= $id ?>&amp;step=inter"><?= icon('doc', 16) ?> Fiches d’intervention dans l’appli</a>
+  <?php if ($rapport): ?><a class="btn ghost sm" href="../doc.php?id=<?= (int) $rapport['id'] ?>" target="_blank" rel="noopener"><?= icon('download', 16) ?> Rapport PDF</a><?php endif; ?>
+  <?php if (!empty($iv['tech'])): ?><span class="badge">Technicien : <?= e($iv['tech']) ?></span><?php endif; ?>
   <?= status_badge($iv['status']) ?>
   <?php if ($iv['series_id']): ?><span class="badge b-info"><?= e(series_label($iv['series_id'])) ?> · <?= $seriesCount ?> suivante<?= $seriesCount > 1 ? 's' : '' ?></span><?php endif; ?>
 </p>

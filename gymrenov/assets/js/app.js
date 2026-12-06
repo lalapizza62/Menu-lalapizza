@@ -105,3 +105,8 @@
     lb.addEventListener('close', () => { media.innerHTML = ''; });
   }
 })();
+
+// Installation sur l'écran d'accueil (administration et espace client)
+if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}

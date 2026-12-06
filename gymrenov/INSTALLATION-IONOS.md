@@ -7,8 +7,9 @@ Application PHP autonome (aucune base MySQL à créer : les données sont dans u
 | Adresse | Pour qui | Contenu |
 |---|---|---|
 | `/` | Tout le monde | Site vitrine : méthode, formules et tarifs, réalisations (photos et vidéos), présentation de l'espace client, formulaire de devis |
-| `/espace/` | Vos clients | Accueil avec la prochaine intervention, **planning** (calendrier + demandes de changement de date ou de prestation), **historique** avec comptes rendus et photos, **Mon matériel** (machines, numéros, numéros de série, programme à jour ou non), mot de passe |
+| `/espace/` | Vos clients | Accueil avec la prochaine intervention, **planning** (calendrier + demandes de changement de date ou de prestation), **historique** avec comptes rendus et photos, **Mon matériel** (machines, numéros, numéros de série, programme à jour ou non), **Mes documents** (devis et rapports PDF), mot de passe |
 | `/admin/` | Vous | Tableau de bord, planning (interventions ponctuelles ou récurrentes, par exemple tous les 15 jours), validation des demandes clients, fiches clients et matériel, catalogue de machines avec photos, textes / photos / vidéos du site, messages reçus |
+| `/admin/app.php` | Vous | **Devis & intervention** : l'appli GymRénov (Client, Devis, Intervention, Envoi) avec Qonto, reliée au planning, au matériel et à l'espace client |
 
 ## Installation sur IONOS (hébergement Web)
 
@@ -30,6 +31,40 @@ Application PHP autonome (aucune base MySQL à créer : les données sont dans u
 5. **Planning** : créez les interventions. Pour Portus, choisissez « Tous les 15 jours » et une date de fin : toutes les dates sont créées d'un coup, puis chacune reste modifiable une par une (avec l'option d'appliquer un changement aux suivantes).
 6. **Compte rendu** : après le passage, ouvrez l'intervention, écrivez le compte rendu et vos observations, cochez les machines traitées et leur état, signalez les programmes mis à jour, ajoutez des photos depuis le téléphone, puis cliquez sur « Enregistrer et marquer réalisée ». Le client le voit aussitôt dans son historique.
 
+## Mettre à jour un site déjà installé
+
+Envoyez par SFTP tous les fichiers du dossier `gymrenov` **sauf les dossiers `data/` et `uploads/`** (ils contiennent vos données et vos photos : ne les écrasez jamais). La base se met à jour toute seule à la première page ouverte.
+
+## Devis & intervention (l'appli intégrée)
+
+Menu **Devis & intervention** (`/admin/app.php`) : ce sont les 4 étapes de l'appli GymRénov, avec les mêmes tarifs, remises, options box, PDF et boutons Qonto. La différence : tout est enregistré sur le site.
+
+- **Client** : la liste « Mes clients » est celle de l'administration. Un nouveau client tapé ici apparaît aussitôt dans *Clients* (sans accès à l'espace client tant que vous ne lui créez pas de mot de passe dans sa fiche).
+- **Devis** : « Télécharger le devis PDF » le met aussi dans l'espace du client (case à décocher si vous ne voulez pas).
+- **Intervention** : choisissez l'intervention du planning (par défaut celle prévue ce jour-là). Si le client a du matériel dans sa fiche, les fiches par machine sont déjà prêtes. « Enregistrer l'intervention » : l'intervention passe en *Réalisée*, l'état de chaque machine est mis à jour dans son matériel, le compte rendu, les travaux cochés, les photos et le rapport PDF apparaissent dans l'historique et les documents du client.
+- **Envoi** : devis et factures Qonto comme avant.
+
+Depuis une intervention du planning, le bouton « Fiches d'intervention dans l'appli » ouvre directement la bonne fiche.
+
+## Qonto (clé API)
+
+1. Sur ordinateur, connectez-vous à Qonto (app.qonto.com) avec le compte propriétaire.
+2. **Paramètres** → **Intégrations et partenaires** → **Clé API** (l'intitulé peut légèrement varier).
+3. Copiez l'**identifiant** (login de l'organisation) et la **clé secrète**.
+4. Sur le site : **Administration → Qonto**, collez-les, enregistrez puis cliquez sur **Tester la connexion** (le nom de la société et l'IBAN doivent s'afficher).
+
+La clé reste sur le serveur, dans `data/` (inaccessible depuis le web). L'hébergement doit avoir l'extension PHP **cURL** (activée par défaut chez IONOS).
+
+## Reprendre les fiches de l'ancienne appli
+
+Dans l'ancienne appli (claude.ai), étape **Client** → **Exporter mes fiches vers le site** : un fichier `.json` est téléchargé. Sur le site : **Administration → Qonto → Reprendre les fiches de l'ancienne appli**, choisissez ce fichier. Les clients de même nom sont complétés sans rien écraser.
+
+## Sur le téléphone, comme une appli
+
+- **iPhone (Safari)** : ouvrez `https://votre-adresse/admin/app.php`, connectez-vous, bouton **Partager** → **Sur l'écran d'accueil**. L'icône « GymRénov Pro » s'ouvre en plein écran.
+- **Android (Chrome)** : même adresse, menu **⋮** → **Installer l'application** (ou « Ajouter à l'écran d'accueil »).
+- Vos clients peuvent faire de même avec `https://votre-adresse/espace/` (icône « GymRénov »).
+
 ## Demandes de modification des clients
 
 Le client peut demander de changer **la date** ou **la prestation** d'une intervention à venir. L'intervention **ne change pas** tant que vous n'avez pas validé : la demande apparaît dans *Demandes* (et par e-mail si vous l'avez activé dans *Mon compte*). Si vous cliquez sur « Accepter et appliquer », la modification est faite et le client en est informé à sa prochaine connexion. Si vous cliquez sur « Refuser », rien ne change et le client voit votre réponse.
@@ -40,7 +75,7 @@ Le client peut demander de changer **la date** ou **la prestation** d'une interv
 
 ## Sauvegarde
 
-Toutes vos données sont dans `data/gymrenov.sqlite` et les fichiers envoyés sont dans `uploads/`. Téléchargez ces deux dossiers régulièrement par SFTP.
+Toutes vos données sont dans `data/` (base `gymrenov.sqlite` et PDF dans `data/docs/`) et les photos dans `uploads/`. Téléchargez ces deux dossiers régulièrement par SFTP.
 
 ## Sécurité intégrée
 

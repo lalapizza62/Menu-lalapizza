@@ -1,6 +1,7 @@
 # GymRénov – configuration Apache (IONOS)
 Options -Indexes
 DirectoryIndex index.php
+AddType application/manifest+json .webmanifest
 
 # Force HTTPS (décommentez une fois le certificat SSL IONOS activé)
 # RewriteEngine On

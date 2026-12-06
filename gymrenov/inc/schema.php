@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS admins (
   password_hash TEXT NOT NULL, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS clients (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, contact TEXT, email TEXT UNIQUE NOT NULL COLLATE NOCASE,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, contact TEXT, email TEXT UNIQUE COLLATE NOCASE,
   phone TEXT, address TEXT, notes TEXT, password_hash TEXT, must_change_pw INTEGER DEFAULT 1,
   active INTEGER DEFAULT 1, last_login TEXT, created_at TEXT
 );
@@ -61,7 +61,24 @@ CREATE TABLE IF NOT EXISTS series (
   active INTEGER DEFAULT 1, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, area TEXT, at TEXT);
+CREATE TABLE IF NOT EXISTS workspaces (
+  client_id INTEGER PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE, data TEXT, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS client_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  type TEXT, title TEXT, data TEXT, created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_hist_client ON client_history(client_id);
+CREATE TABLE IF NOT EXISTS documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  type TEXT NOT NULL, title TEXT, number TEXT, file TEXT NOT NULL, amount TEXT, link TEXT,
+  intervention_id INTEGER REFERENCES interventions(id) ON DELETE SET NULL, visible INTEGER DEFAULT 1, created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_doc_client ON documents(client_id);
 SQL);
+
+    $ver = (int) $pdo->query('PRAGMA user_version')->fetchColumn();
+    if ($ver < 2) migrate_v2($pdo);
 
     if ((int) $pdo->query('SELECT COUNT(*) FROM models')->fetchColumn() === 0) {
         $seed = [
@@ -73,6 +90,62 @@ SQL);
         $st = $pdo->prepare('INSERT INTO models(family, brand, name, sort) VALUES(?,?,?,?)');
         foreach ($seed as $i => $m) $st->execute([$m[0], $m[1], $m[2], $i]);
     }
+    if ($ver < 2) {
+        // Lien entre le catalogue du site et les modèles de l'appli Devis / Intervention
+        foreach (APP_MODEL_MAP as $appId => [$brand, $name]) {
+            $pdo->prepare('UPDATE models SET app_id = ? WHERE app_id IS NULL AND brand = ? AND name = ?')->execute([$appId, $brand, $name]);
+        }
+        $pdo->exec('PRAGMA user_version = 2');
+    }
+}
+
+/** Modèles de l'appli (identifiant => marque, nom dans le catalogue). */
+const APP_MODEL_MAP = [
+    'c2row' => ['Concept2', 'RowErg'], 'echorow' => ['Rogue', 'Echo Rower'], 'arow' => ['Assault', 'AssaultRower'],
+    'ski' => ['Concept2', 'SkiErg'], 'echoski' => ['Rogue', 'Echo SKI'],
+    'bike' => ['Concept2', 'BikeErg'], 'echobike' => ['Rogue', 'Echo Bike'], 'abike' => ['Assault', 'AssaultBike'],
+    'arun' => ['Assault', 'AssaultRunner'], 'str' => ['Concept2', 'StrengthErg'],
+];
+/** Modèle de l'appli à utiliser par défaut pour une famille du catalogue (liste des travaux). */
+const APP_FAMILY_DEFAULT = ['rower' => 'c2row', 'ski' => 'ski', 'bike' => 'bike', 'treadmill' => 'arun', 'strength' => 'str', 'other' => 'str'];
+
+function table_columns(PDO $pdo, string $table): array
+{
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info($table)")->fetchAll(PDO::FETCH_ASSOC) as $c) $cols[$c['name']] = $c;
+    return $cols;
+}
+
+/** Version 2 : fiches clients complètes (facturation, Qonto), e-mail facultatif. */
+function migrate_v2(PDO $pdo): void
+{
+    $cols = table_columns($pdo, 'clients');
+    if (!empty($cols['email']['notnull'])) {
+        // L'e-mail devient facultatif (prospects créés depuis un devis) : on reconstruit la table.
+        $pdo->exec('PRAGMA foreign_keys = OFF');
+        $pdo->beginTransaction();
+        $pdo->exec(<<<SQL
+CREATE TABLE clients_v2 (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, contact TEXT, email TEXT UNIQUE COLLATE NOCASE,
+  phone TEXT, address TEXT, notes TEXT, password_hash TEXT, must_change_pw INTEGER DEFAULT 1,
+  active INTEGER DEFAULT 1, last_login TEXT, created_at TEXT
+);
+INSERT INTO clients_v2(id, company, contact, email, phone, address, notes, password_hash, must_change_pw, active, last_login, created_at)
+  SELECT id, company, contact, NULLIF(email, ''), phone, address, notes, password_hash, must_change_pw, active, last_login, created_at FROM clients;
+DROP TABLE clients;
+ALTER TABLE clients_v2 RENAME TO clients;
+SQL);
+        $pdo->commit();
+        $pdo->exec('PRAGMA foreign_keys = ON');
+        $cols = table_columns($pdo, 'clients');
+    }
+    foreach (['kind' => "TEXT DEFAULT 'pro'", 'siren' => 'TEXT', 'first_name' => 'TEXT', 'last_name' => 'TEXT', 'street' => 'TEXT',
+              'zip' => 'TEXT', 'city' => 'TEXT', 'qonto_id' => 'TEXT', 'qonto_name' => 'TEXT'] as $c => $def) {
+        if (!isset($cols[$c])) $pdo->exec("ALTER TABLE clients ADD COLUMN $c $def");
+    }
+    if (!isset(table_columns($pdo, 'models')['app_id'])) $pdo->exec('ALTER TABLE models ADD COLUMN app_id TEXT');
+    if (!isset(table_columns($pdo, 'intervention_items')['tasks'])) $pdo->exec('ALTER TABLE intervention_items ADD COLUMN tasks TEXT');
+    if (!isset(table_columns($pdo, 'interventions')['tech'])) $pdo->exec('ALTER TABLE interventions ADD COLUMN tech TEXT');
 }
 
 function default_settings(): array

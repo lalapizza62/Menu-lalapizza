@@ -9,6 +9,7 @@ $checks = [
     'Dossier data/ accessible en écriture' => is_writable(DATA_DIR),
     'Dossier uploads/ accessible en écriture' => is_writable(UPLOAD_DIR),
     'Extension GD (réduction des photos)' => extension_loaded('gd'),
+    'Extension cURL (Qonto)' => function_exists('curl_init'),
 ];
 $blocking = !$checks['PHP 8.0 ou plus'] || !$checks['Extension PDO SQLite'] || !$checks['Dossier data/ accessible en écriture'] || !$checks['Dossier uploads/ accessible en écriture'];
 

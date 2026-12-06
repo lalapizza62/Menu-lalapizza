@@ -130,7 +130,7 @@ $photos = array_filter($gallery, fn($x) => $x['type'] !== 'video');
         <form method="post" enctype="multipart/form-data" class="slot-up">
           <?= csrf_field() ?><input type="hidden" name="action" value="slot_upload"><input type="hidden" name="slot" value="<?= e($k) ?>">
           <label class="btn sm"><?= icon('plus', 16) ?> <?= $cur ? 'Changer' : 'Ajouter' ?> <?= $video ? 'une photo / vidéo' : 'une photo' ?>
-            <input type="file" name="file" accept="image/*<?= $video ? ',video/mp4,video/webm,video/quicktime' : '' ?>" hidden onchange="this.form.submit()"></label>
+            <input type="file" name="file" accept="image/*<?= $video ? ',video/mp4,video/webm,video/quicktime' : '' ?>" hidden onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()"></label>
         </form>
         <?php if ($photos || ($video && $gallery)): ?>
         <form method="post" class="row-actions" style="gap:6px">

@@ -11,7 +11,7 @@ define('APP_DIR', dirname(__DIR__));
 define('DATA_DIR', APP_DIR . '/data');
 define('UPLOAD_DIR', APP_DIR . '/uploads');
 define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
-define('APP_VERSION', '2.5.0');
+define('APP_VERSION', '2.5.1');
 
 date_default_timezone_set('Europe/Paris');
 mb_internal_encoding('UTF-8');
@@ -83,7 +83,17 @@ function set_setting(string $k, string $v): void
 // ---------- Sortie / URL ----------
 function e($s): string { return htmlspecialchars((string) ($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function url(string $path = ''): string { global $BASE; return $BASE . ltrim($path, '/'); }
-function redirect(string $to): void { header('Location: ' . $to); exit; }
+function redirect(string $to): void
+{
+    // Envoi de photos fait par le navigateur (barre de progression) : il suit lui-même la redirection.
+    if (($_SERVER['HTTP_X_GYM_UPLOAD'] ?? '') === '1') { header('Content-Type: application/json'); echo json_encode(['redirect' => $to]); exit; }
+    header('Location: ' . $to); exit;
+}
+function ini_bytes(string $v): int
+{
+    $v = trim($v); $n = (float) $v; $u = strtolower(substr($v, -1));
+    return (int) ($u === 'g' ? $n * 1073741824 : ($u === 'm' ? $n * 1048576 : ($u === 'k' ? $n * 1024 : $n)));
+}
 function nl(string $s): string { return nl2br(e($s)); }
 
 function flash(string $msg, string $type = 'ok'): void { $_SESSION['flash'][] = [$type, $msg]; }

@@ -122,6 +122,7 @@ function short_label(string $l): string
 function shell_end(): void
 { ?>
 </main>
+<script>window.GYM_UPLOAD = { file: <?= ini_bytes(ini_get('upload_max_filesize')) ?>, post: <?= ini_bytes(ini_get('post_max_size')) ?>, count: <?= (int) ini_get('max_file_uploads') ?> };</script>
 <script src="<?= url('assets/js/app.js') ?>?v=<?= APP_VERSION ?>"></script>
 </body>
 </html>
@@ -249,6 +250,7 @@ function auth_page(string $area, string $err, string $email = ''): void
     </form>
   </div>
 </div>
+<script>window.GYM_UPLOAD = { file: <?= ini_bytes(ini_get('upload_max_filesize')) ?>, post: <?= ini_bytes(ini_get('post_max_size')) ?>, count: <?= (int) ini_get('max_file_uploads') ?> };</script>
 <script src="<?= url('assets/js/app.js') ?>?v=<?= APP_VERSION ?>"></script>
 </body>
 </html>

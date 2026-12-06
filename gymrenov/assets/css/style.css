@@ -548,3 +548,9 @@ a.cline:hover{border-color:var(--brand)}
 .slot-pick label:has(input:disabled){opacity:.4;cursor:not-allowed;text-decoration:line-through}
 @media (max-width:760px){.av-tag{font-size:8px;padding:1px 3px;letter-spacing:0}}
 @media (max-width:760px){.ev-busy{background:var(--line2);border:0}}
+#up-ov{position:fixed;inset:0;z-index:9999;background:rgba(5,5,6,.72);backdrop-filter:blur(4px);display:grid;place-items:center;padding:20px}
+#up-ov[hidden]{display:none}
+#up-ov .up-box{background:var(--bg2,#16181c);border:1px solid var(--line);border-radius:16px;padding:22px 24px;width:min(360px,100%);display:grid;gap:12px;text-align:center}
+#up-ov .up-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+#up-ov .up-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FF6A2E,#E4501B);transition:width .2s}
+#up-ov small{color:var(--dim)}

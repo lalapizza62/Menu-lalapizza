@@ -26,6 +26,22 @@ if (is_post()) {
             set_setting('ics_token', bin2hex(random_bytes(16)));
             flash('Nouveau lien d’agenda créé : l’ancien ne marche plus, réabonnez le téléphone et Google Agenda.', 'info');
             redirect('appli.php#agenda');
+        case 'fv_save':
+            $url = trim(post('fv_url'));
+            $url = preg_replace('#^webcal://#i', 'https://', $url);
+            if ($url !== '' && !preg_match('#^https?://[^\s]+$#i', $url)) { flash('Le lien du planning Fred et Vitres doit commencer par https://', 'err'); redirect('appli.php#fredvitres'); }
+            set_setting('fv_feed_url', $url);
+            if ($url === '') { q("DELETE FROM busy WHERE source = 'fv'"); set_setting('fv_error', ''); set_setting('fv_count', '0'); flash('Lien retiré : les rendez-vous Fred et Vitres ne bloquent plus GymRénov.', 'info'); redirect('appli.php#fredvitres'); }
+            // fall through : lecture immédiate
+        case 'fv_refresh':
+            $err = fv_refresh(true);
+            if ($err) flash('Lecture du planning Fred et Vitres impossible : ' . $err . '.', 'err');
+            else flash((int) val("SELECT COUNT(*) FROM busy WHERE source = 'fv'") . ' rendez-vous Fred et Vitres lus : ces créneaux sont maintenant pris pour GymRénov.');
+            redirect('appli.php#fredvitres');
+        case 'fv_token_new':
+            set_setting('fv_export_token', bin2hex(random_bytes(16)));
+            flash('Nouveau lien créé : l’ancien ne marche plus. Recolle le nouveau dans le planning Fred et Vitres.', 'info');
+            redirect('appli.php#fredvitres');
         case 'download':
             $name = basename(post('file'));
             $path = DATA_DIR . '/app-backups/' . $name;
@@ -53,6 +69,11 @@ $webcal = preg_replace('#^https?://#', 'webcal://', $icsUrl);
 $phoneBusy = (int) val("SELECT COUNT(*) FROM busy WHERE source = 'phone' AND end_at >= ?", [date('Y-m-d')]);
 $lastBusy = setting('app_last_busy');
 $closed = closed_days();
+$fvUrl = fv_feed_url();
+$fvExport = $siteUrl . 'api/occupe.php?k=' . fv_export_token();
+$fvCount = (int) val("SELECT COUNT(*) FROM busy WHERE source = 'fv' AND end_at >= ?", [date('Y-m-d')]);
+$fvNext = all("SELECT * FROM busy WHERE source = 'fv' AND end_at >= ? ORDER BY start_at LIMIT 8", [date('Y-m-d H:i:s')]);
+$gymNext = array_slice(gym_busy_export(date('Y-m-d'), date('Y-m-d', strtotime('+60 days'))), 0, 8);
 shell_start('admin', 'Appli iPhone', 'appli', $a);
 ?>
 <?php if ($newCode): ?>
@@ -104,8 +125,8 @@ shell_start('admin', 'Appli iPhone', 'appli', $a);
       <p class="muted">L’appli GymRénov met déjà vos rendez-vous dans le calendrier orange <b>« GymRénov »</b> de l’iPhone : pas besoin de vous abonner en plus (sinon ils apparaîtraient en double). Sur un autre téléphone ou iPad : <a href="<?= e($webcal) ?>">touchez ici pour s’abonner</a>.</p></div>
   </div>
   <div class="hr" style="margin:16px 0;border-top:1px solid var(--line)"></div>
-  <h3 style="margin-bottom:6px">Vos autres rendez-vous (Fred et Vitres, perso…)</h3>
-  <p class="muted">À chaque synchro, l’appli envoie au site les créneaux <b>occupés</b> des autres calendriers de l’iPhone (y compris votre Google Agenda s’il est ajouté dans <b>Réglages → Calendrier → Comptes</b>). Seuls les horaires et le titre servent à bloquer : vos clients voient juste « complet ».
+  <h3 style="margin-bottom:6px">Vos autres rendez-vous (perso, Google…)</h3>
+  <p class="muted">À chaque synchro, l’appli envoie au site les créneaux <b>occupés</b> des autres calendriers de l’iPhone (y compris votre Google Agenda s’il est ajouté dans <b>Réglages → Calendrier → Comptes</b>). Seuls les horaires et le titre servent à bloquer : vos clients voient juste « complet ». Le planning Fred et Vitres, lui, est lu directement sur son site : <a class="link" href="#fredvitres">voir plus bas</a>.
     <br><?= $phoneBusy ? '<b>' . $phoneBusy . '</b> créneau(x) occupé(s) reçu(s) de l’iPhone' . ($lastBusy ? ' · dernière mise à jour le ' . e(fr_short($lastBusy)) : '') . '.' : 'Rien reçu pour l’instant : faites une synchro depuis l’appli (version 5.1).' ?></p>
   <form method="post" style="margin-top:14px"><?= csrf_field() ?><input type="hidden" name="action" value="dispo">
     <span class="f-lbl">Jours où vous ne travaillez jamais (fermé pour les clients)</span>
@@ -116,6 +137,33 @@ shell_start('admin', 'Appli iPhone', 'appli', $a);
     <div class="row-actions"><button class="btn" type="submit">Enregistrer</button><a class="btn ghost sm" href="planning.php#dispo">Bloquer des jours</a></div>
   </form>
   <form method="post" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="action" value="ics_new"><button class="btn ghost sm" type="submit" data-confirm="Créer un nouveau lien ? L’ancien arrêtera de fonctionner.">Changer le lien d’agenda</button></form>
+</div>
+
+<div class="card" id="fredvitres" style="margin-top:18px">
+  <div class="card-h"><h2><?= icon('refresh') ?> Fred et Vitres ⇄ GymRénov : un seul planning</h2></div>
+  <p class="muted">Les deux plannings se bloquent l’un l’autre : un rendez-vous Fred et Vitres rend le créneau <b>complet</b> pour les clients GymRénov, et un rendez-vous GymRénov bloque la date dans Fred et Vitres. Les clients ne voient jamais le détail, seulement « complet ».</p>
+
+  <h3 style="margin:16px 0 6px">1. Fred et Vitres → GymRénov</h3>
+  <p class="muted">Collez ici le lien d’agenda de votre planning Fred et Vitres (lien d’abonnement <b>.ics</b>, ou liste JSON des rendez-vous). Le site le relit tout seul toutes les 10 minutes.</p>
+  <form method="post" class="grid g3" style="align-items:end;margin-top:8px">
+    <?= csrf_field() ?><input type="hidden" name="action" value="fv_save">
+    <div class="field" style="grid-column:1/-2"><label class="f" for="fvu">Lien du planning Fred et Vitres</label><input id="fvu" type="url" name="fv_url" value="<?= e($fvUrl) ?>" placeholder="https://app.fredetvitres.fr/rendez-vous/api/…"></div>
+    <div class="field"><button class="btn block" type="submit">Enregistrer et lire</button></div>
+  </form>
+  <?php if ($fvUrl !== ''): ?>
+    <?php if (setting('fv_error') !== ''): ?><p class="flash flash-err" style="margin:8px 0 0">Dernière lecture en échec : <?= e(setting('fv_error')) ?>. Les créneaux déjà connus restent bloqués.</p><?php endif; ?>
+    <p class="muted" style="margin-top:8px"><b><?= $fvCount ?></b> rendez-vous Fred et Vitres à venir bloquent GymRénov<?= setting('fv_last_ok') ? ' · dernière lecture réussie le ' . e(fr_short(setting('fv_last_ok'))) . ' à ' . e(substr(setting('fv_last_ok'), 11, 5)) : '' ?>.</p>
+    <?php if ($fvNext): ?><ul class="muted" style="padding-left:18px;margin:6px 0"><?php foreach ($fvNext as $b): ?><li><?= e(ucfirst(fr_date(substr($b['start_at'], 0, 10), true))) ?><?= $b['all_day'] ? ' · journée' : ' · ' . e(substr($b['start_at'], 11, 5) . '–' . substr($b['end_at'], 11, 5)) ?> · <?= e($b['title']) ?></li><?php endforeach; ?></ul><?php endif; ?>
+    <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="fv_refresh"><button class="btn ghost sm" type="submit">Relire maintenant</button></form>
+  <?php endif; ?>
+
+  <div class="hr" style="margin:16px 0;border-top:1px solid var(--line)"></div>
+  <h3 style="margin-bottom:6px">2. GymRénov → Fred et Vitres</h3>
+  <p class="muted">Le planning Fred et Vitres lit ce lien pour bloquer les dates prises par GymRénov : interventions, jours bloqués ici et demandes de clients en attente. Ajoutez <span class="mono">&amp;format=ics</span> à la fin pour l’avoir en agenda .ics.</p>
+  <div style="margin-top:8px"><span class="f">Lien à coller dans Fred et Vitres</span><div class="lcd mono" id="fvx" style="word-break:break-all"><?= e($fvExport) ?></div><button class="btn ghost sm" type="button" data-copy="#fvx">Copier</button></div>
+  <p class="muted" style="margin-top:8px"><?= setting('fv_export_last_read') ? 'Lu par Fred et Vitres pour la dernière fois le ' . e(fr_short(setting('fv_export_last_read'))) . ' à ' . e(substr(setting('fv_export_last_read'), 11, 5)) . '.' : 'Pas encore lu par Fred et Vitres.' ?></p>
+  <?php if ($gymNext): ?><p class="muted" style="margin-top:6px">Prochaines dates envoyées :</p><ul class="muted" style="padding-left:18px;margin:6px 0"><?php foreach ($gymNext as $b): ?><li><?= e(ucfirst(fr_date($b['date'], true))) ?><?= $b['allDay'] ? ' · journée' : ' · ' . e(date('H:i', strtotime($b['start'])) . '–' . date('H:i', strtotime($b['end']))) ?> · <?= e($b['title']) ?></li><?php endforeach; ?></ul><?php endif; ?>
+  <form method="post" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="action" value="fv_token_new"><button class="btn ghost sm" type="submit" data-confirm="Créer un nouveau lien ? L’ancien arrêtera de fonctionner dans Fred et Vitres.">Changer ce lien</button></form>
 </div>
 
 <div class="card" style="margin-top:18px">

@@ -530,7 +530,7 @@ a.cline:hover{border-color:var(--brand)}
 /* ---------- Disponibilités ---------- */
 .ev-busy{background:rgba(255,255,255,.045);border:1px dashed var(--line2);color:var(--muted);cursor:default}
 .ev-busy i{background:var(--dim);box-shadow:none}
-.ev-busy.ev-phone i{background:var(--info)} .ev-busy.ev-booking i{background:var(--surv)}
+.ev-busy.ev-phone i{background:var(--info)} .ev-busy.ev-booking i{background:var(--surv)} .ev-busy.ev-fv i{background:#2BB3C0}
 .lg-busy{background:var(--dim)} .lg-free{background:var(--ok)} .lg-half{background:var(--surv)} .lg-full{background:var(--rep)}
 .av-tag{font:700 10px var(--f);letter-spacing:.6px;text-transform:uppercase;padding:2px 6px;border-radius:6px;align-self:flex-start}
 .cal-cell.av-free .av-tag{background:var(--okbg);color:var(--ok)}

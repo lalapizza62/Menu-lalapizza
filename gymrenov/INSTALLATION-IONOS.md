@@ -142,3 +142,11 @@ Toutes vos données sont dans `data/` (base `gymrenov.sqlite` et PDF dans `data/
 - **Espace client** : dans « Mon planning », chaque jour indique Libre, Matin libre, Aprèm libre, Complet ou Fermé. Le client choisit un jour libre et un créneau (matin, après-midi ou journée entière). La demande arrive dans **Demandes** : « Confirmer » l'ajoute au planning, et donc à l'iPhone et à Google.
 - Jours fermés (ex. dimanche) et durée d'une intervention : Appli iPhone → même carte.
 - Horaires utilisés : matin 8 h – 12 h 30, après-midi 12 h 30 – 19 h.
+
+## Fred et Vitres ⇄ GymRénov : un seul planning (v2.6)
+
+Administration → Appli iPhone → carte **« Fred et Vitres ⇄ GymRénov »**.
+
+- **Fred et Vitres → GymRénov** : colle le lien d'agenda du planning Fred et Vitres (.ics ou JSON). Le site le relit toutes les 10 minutes : chaque rendez-vous Fred et Vitres rend le créneau « complet » pour les clients GymRénov, apparaît au planning (pastille turquoise) et déclenche l'alerte de conflit quand tu planifies.
+- **GymRénov → Fred et Vitres** : copie le lien `api/occupe.php?k=…` et colle-le dans le planning Fred et Vitres avec le connecteur `fred-et-vitres-connecteur/gymrenov-occupe.php` (mode d'emploi dans son README). Les interventions, jours bloqués et demandes en attente de GymRénov y bloquent alors les dates.
+- Les rendez-vous qui reviennent de l'autre planning sont ignorés : pas de boucle ni de doublon.

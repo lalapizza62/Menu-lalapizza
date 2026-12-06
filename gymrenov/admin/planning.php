@@ -169,10 +169,11 @@ if ($series): ?>
 <?php
 $manual = all("SELECT * FROM busy WHERE source = 'manual' AND end_at >= ? ORDER BY start_at LIMIT 60", [date('Y-m-d 00:00:00')]);
 $phoneCount = (int) val("SELECT COUNT(*) FROM busy WHERE source = 'phone' AND end_at >= ?", [date('Y-m-d 00:00:00')]);
+$fvCount = (int) val("SELECT COUNT(*) FROM busy WHERE source = 'fv' AND end_at >= ?", [date('Y-m-d 00:00:00')]);
 ?>
 <section class="card" id="dispo" style="margin-top:22px">
   <div class="card-h"><h2><?= icon('lock') ?> Mes indisponibilités</h2><a class="link" href="appli.php#agenda">Voir mon planning sur le téléphone / Gmail →</a></div>
-  <p class="muted" style="margin-bottom:12px">Les jours pris ne sont plus proposés aux clients et sont signalés quand tu planifies. Sont pris automatiquement : tes interventions GymRénov<?= $phoneCount ? ', <b>' . $phoneCount . ' rendez-vous de ton iPhone</b> (Fred et Vitres, perso, Google…)' : ', les rendez-vous de ton iPhone (une fois l’appli connectée)' ?> et les demandes de clients en attente. Bloque ici le reste (congés, autre chantier…).</p>
+  <p class="muted" style="margin-bottom:12px">Les jours pris ne sont plus proposés aux clients et sont signalés quand tu planifies. Sont pris automatiquement : tes interventions GymRénov<?= fv_feed_url() !== '' ? ', <b>' . $fvCount . ' rendez-vous Fred et Vitres</b>' : ', les rendez-vous Fred et Vitres (<a class="link" href="appli.php#fredvitres">à relier</a>)' ?><?= $phoneCount ? ', <b>' . $phoneCount . ' rendez-vous de ton iPhone</b> (perso, Google…)' : ', les rendez-vous de ton iPhone (une fois l’appli connectée)' ?> et les demandes de clients en attente. Bloque ici le reste (congés, autre chantier…).</p>
   <form method="post" class="grid g3" style="align-items:end">
     <?= csrf_field() ?><input type="hidden" name="action" value="block_add">
     <div class="field"><label class="f" for="bf">Du</label><input id="bf" type="date" name="b_from" required value="<?= e(date('Y-m-d')) ?>"></div>

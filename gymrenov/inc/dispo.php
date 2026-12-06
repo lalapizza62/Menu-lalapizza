@@ -3,7 +3,8 @@
  * Disponibilités de GymRénov, par demi-journée.
  * Une journée est découpée en matin (08:00 → 12:30) et après-midi (12:30 → 19:00).
  * Sont comptés comme « pris » : les interventions prévues ou faites, les rendez-vous du téléphone
- * (envoyés par l'appli : Fred et Vitres, perso, Google Agenda…), les jours bloqués à la main
+ * (envoyés par l'appli : perso, Google Agenda…), le planning Fred et Vitres (lu directement sur son site),
+ * les jours bloqués à la main
  * et les demandes de rendez-vous des clients en attente.
  */
 
@@ -20,6 +21,7 @@ function closed_days(): array { return parse_days(setting('closed_days')); }
  */
 function busy_map(string $from, string $to, ?int $ignoreIntervention = null, ?int $ignoreBooking = null): array
 {
+    fv_refresh();
     $map = [];
     $add = function (string $start, string $end, string $kind, string $label) use (&$map, $from, $to) {
         $s = strtotime($start); $e = strtotime($end);
@@ -43,7 +45,7 @@ function busy_map(string $from, string $to, ?int $ignoreIntervention = null, ?in
         $add($st, date('Y-m-d H:i', strtotime($st) + $min * 60), 'gym', substr($i['time'], 0, 5) . ' ' . $label);
     }
     foreach (all('SELECT * FROM busy WHERE start_at <= ? AND end_at >= ?', [$to . ' 23:59:59', $from . ' 00:00:00']) as $b) {
-        $label = ($b['source'] === 'phone' ? ($b['calendar'] ?: 'iPhone') . ' · ' : '') . ($b['title'] ?: 'Indisponible');
+        $label = ($b['source'] === 'phone' ? ($b['calendar'] ?: 'iPhone') . ' · ' : ($b['source'] === FV_SOURCE ? FV_LABEL . ' · ' : '')) . ($b['title'] ?: 'Indisponible');
         if (!$b['all_day']) $label = date('H:i', strtotime($b['start_at'])) . ' ' . $label;
         $add($b['all_day'] ? date('Y-m-d 00:00', strtotime($b['start_at'])) : $b['start_at'], $b['all_day'] ? date('Y-m-d 23:59', strtotime($b['end_at'])) : $b['end_at'], $b['source'], $label);
     }

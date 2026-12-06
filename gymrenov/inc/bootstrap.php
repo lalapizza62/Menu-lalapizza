@@ -11,7 +11,7 @@ define('APP_DIR', dirname(__DIR__));
 define('DATA_DIR', APP_DIR . '/data');
 define('UPLOAD_DIR', APP_DIR . '/uploads');
 define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
-define('APP_VERSION', '2.5.1');
+define('APP_VERSION', '2.6.0');
 
 date_default_timezone_set('Europe/Paris');
 mb_internal_encoding('UTF-8');
@@ -463,3 +463,4 @@ function site_logo(): string { return setting('img_logo') ?: 'assets/img/logo-da
 function is_video_path(string $p): bool { return (bool) preg_match('/\.(mp4|webm|mov)$/i', $p); }
 
 require_once __DIR__ . '/dispo.php';
+require_once __DIR__ . '/fredvitres.php';

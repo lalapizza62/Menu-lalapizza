@@ -13,6 +13,8 @@ foreach ($rows as $r) $years[substr($r['date'], 0, 4)][] = $r;
 shell_start('client', 'Historique', 'historique', $c);
 if (!$rows): ?>
   <p class="empty">Aucune intervention réalisée pour le moment. Les comptes rendus apparaîtront ici après chaque passage.</p>
+<?php else: ?>
+  <p class="row-actions" style="margin:0 0 6px"><a class="btn ghost sm" href="../export.php?what=historique&amp;from=espace"><?= icon('download', 16) ?> PDF / image de l’historique</a></p>
 <?php endif;
 foreach ($years as $year => $list): ?>
   <h2 class="section-t"><span class="mono" style="color:var(--brand2)"><?= e($year) ?></span> <span class="dim" style="font-size:16px;font-family:var(--f);font-weight:600"><?= count($list) ?> intervention<?= count($list) > 1 ? 's' : '' ?></span></h2>
@@ -45,6 +47,7 @@ foreach ($years as $year => $list): ?>
         </summary>
         <div class="report-body">
           <?php if ($iv['details']): ?><h4>Prestation prévue</h4><p class="prose muted"><?= e($iv['details']) ?></p><?php endif; ?>
+          <p style="margin-bottom:14px"><a class="btn ghost sm" href="../export.php?what=historique&amp;from=espace&amp;id=<?= (int) $iv['id'] ?>"><?= icon('download', 16) ?> PDF / image de ce passage</a></p>
           <?php if ($pdf): ?><p style="margin-bottom:14px"><a class="btn ghost sm" href="../doc.php?id=<?= (int) $pdf['id'] ?>" target="_blank" rel="noopener"><?= icon('download', 16) ?> Télécharger le rapport PDF</a></p><?php endif; ?>
           <h4>Compte rendu</h4>
           <p class="prose"><?= $iv['report'] ? e($iv['report']) : '<span class="dim">Compte rendu en cours de rédaction.</span>' ?></p>

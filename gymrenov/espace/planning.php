@@ -77,6 +77,7 @@ unset($ev);
 
 shell_start('client', 'Mon planning', 'planning', $c);
 ?>
+<p class="row-actions" style="margin:0 0 14px"><a class="btn ghost sm" href="../export.php?what=planning&amp;from=espace&amp;m=<?= e($ym) ?>"><?= icon('download', 16) ?> PDF / image du calendrier</a></p>
 <div class="cols">
   <div><?php render_calendar($y, $m, $monthEvents, 'client'); ?></div>
   <section class="card">

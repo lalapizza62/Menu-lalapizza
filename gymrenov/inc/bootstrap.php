@@ -11,7 +11,7 @@ define('APP_DIR', dirname(__DIR__));
 define('DATA_DIR', APP_DIR . '/data');
 define('UPLOAD_DIR', APP_DIR . '/uploads');
 define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
-define('APP_VERSION', '2.2.0');
+define('APP_VERSION', '2.3.0');
 
 date_default_timezone_set('Europe/Paris');
 mb_internal_encoding('UTF-8');

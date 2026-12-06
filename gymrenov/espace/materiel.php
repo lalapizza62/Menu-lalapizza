@@ -16,6 +16,7 @@ shell_start('client', 'Mon matériel', 'materiel', $c);
 if (!$eq): ?>
   <p class="empty">L’inventaire de vos machines sera renseigné par GymRénov lors de la première intervention.</p>
 <?php else: ?>
+  <p class="row-actions" style="margin:0 0 14px"><a class="btn ghost sm" href="../export.php?what=materiel&amp;from=espace"><?= icon('download', 16) ?> PDF / image de l’inventaire</a></p>
   <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <?= lcd('Machines suivies', (string) count($eq)) ?>
     <?= lcd('Programmes à jour', $fwOk . '/' . count($eq)) ?>

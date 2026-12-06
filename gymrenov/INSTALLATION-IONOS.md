@@ -60,6 +60,15 @@ Ton appli iPhone et le site partagent les mêmes **clients**, **machines** et **
 - Devis, factures Qonto, contrats et inventaires restent dans l'appli (la clé Qonto de l'appli reste dans le téléphone). Une **sauvegarde complète** de l'appli est envoyée chaque jour sur le site. Les 20 dernières sont téléchargeables dans Administration → Appli iPhone.
 - Le site doit être en **https** (certificat SSL IONOS activé). Sinon l'iPhone refuse la connexion.
 
+## Exporter en PDF ou en image
+
+Un bouton **PDF / image** est disponible :
+- **Matériel :** dans la fiche client (admin) et dans « Mon matériel » (espace client).
+- **Historique :** dans la fiche client (admin) et dans « Historique » (espace client). Tu peux exporter tout l'historique, une année ou un seul passage.
+- **Calendrier :** dans le Planning (admin : tous les clients ou un client filtré, espace client : son planning). L'export se fait mois par mois.
+
+La page d'export montre la mise en page au format A4. Choisis ensuite **Télécharger en PDF** (plusieurs pages, numérotées) ou **Télécharger en image** (PNG). Sur iPhone, la feuille de partage s'ouvre : « Enregistrer l'image », « Enregistrer dans Fichiers », Mail, WhatsApp…
+
 ## Qonto (clé API)
 
 1. Sur ordinateur, connectez-vous à Qonto (app.qonto.com) avec le compte propriétaire.

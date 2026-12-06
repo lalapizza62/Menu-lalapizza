@@ -93,6 +93,7 @@ shell_start('admin', 'Planning', 'planning', $a);
     <?php foreach ($clients as $cl): ?><option value="<?= (int) $cl['id'] ?>"<?= $filter === (int) $cl['id'] ? ' selected' : '' ?>><?= e($cl['company']) ?></option><?php endforeach; ?>
   </select>
   <a class="btn" href="#new"><?= icon('plus', 18) ?> Nouvelle intervention</a>
+  <a class="btn ghost" href="../export.php?what=planning&amp;m=<?= e($ym) ?><?= $filter ? '&amp;client=' . $filter : '' ?>"><?= icon('download', 18) ?> PDF / image</a>
 </form>
 
 <?php render_calendar($y, $m, $events, 'admin', $filter ? 'client=' . $filter : ''); ?>

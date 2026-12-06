@@ -174,7 +174,7 @@ shell_start('admin', $c['company'], 'clients', $a);
 </div>
 
 <!-- ============ Matériel ============ -->
-<h2 class="section-t" id="materiel"><?= icon('machine', 24) ?> Matériel du client</h2>
+<h2 class="section-t" id="materiel"><?= icon('machine', 24) ?> Matériel du client <a class="btn ghost sm" style="margin-left:auto" href="../export.php?what=materiel&amp;client=<?= $id ?>"><?= icon('download', 16) ?> PDF / image</a></h2>
 <form class="card" method="post">
   <?= csrf_field() ?><input type="hidden" name="action" value="add_eq"><input type="hidden" name="id" value="<?= $id ?>">
   <div class="card-h"><h3><?= icon('plus') ?> Ajouter des machines</h3><a class="link" href="modeles.php">Gérer le catalogue (marques, modèles, photos) →</a></div>
@@ -232,7 +232,7 @@ shell_start('admin', $c['company'], 'clients', $a);
 <?php endif; ?>
 
 <!-- ============ Interventions ============ -->
-<h2 class="section-t"><?= icon('calendar', 24) ?> Interventions</h2>
+<h2 class="section-t"><?= icon('calendar', 24) ?> Interventions <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost sm" href="../export.php?what=historique&amp;client=<?= $id ?>"><?= icon('download', 16) ?> PDF / image de l’historique</a><a class="btn ghost sm" href="../export.php?what=planning&amp;client=<?= $id ?>"><?= icon('download', 16) ?> Calendrier</a></span></h2>
 <?php if (!$ivs): ?><p class="empty">Aucune intervention. <a class="link" href="planning.php?client=<?= $id ?>#new">Planifier</a></p><?php else: ?>
 <div class="list">
   <?php foreach ($ivs as $iv): $t = strtotime($iv['date']); ?>

@@ -4,6 +4,30 @@ require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/layout.php';
 $a = require_admin();
 
+// ---------- Demandes de rendez-vous (prises depuis l'espace client) ----------
+if (is_post() && post('booking_id') !== '') {
+    csrf_check();
+    $b = one("SELECT b.*, c.company FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.id = ? AND b.status = 'pending'", [(int) post('booking_id')]);
+    if ($b) {
+        $note = mb_substr(post('admin_note'), 0, 1000);
+        if (post('decision') === 'accept') {
+            $clash = conflicts_text($b['date'], null, null, (int) $b['id'], $b['slot']);
+            $time = $b['slot'] === 'day' ? null : (SLOT_START[$b['slot']] ?? null);
+            $details = trim(($b['slot'] === 'day' ? "Journée entière.\n" : '') . ($b['message'] ? 'Message du client : ' . $b['message'] : ''));
+            q('INSERT INTO interventions(client_id, date, time, title, details, status, created_at) VALUES(?,?,?,?,?,?,?)',
+              [$b['client_id'], $b['date'], $time, $b['title'] ?: 'Entretien des machines', $details ?: null, 'planned', now()]);
+            $iid = (int) db()->lastInsertId();
+            q("UPDATE bookings SET status = 'accepted', admin_note = ?, decided_at = ?, intervention_id = ? WHERE id = ?", [$note, now(), $iid, $b['id']]);
+            flash('Rendez-vous confirmé : il est ajouté au planning (et sur l’iPhone à la prochaine synchro de l’appli).');
+            if ($clash !== '') flash('⚠ Attention, ce créneau est aussi pris par : ' . $clash . '. Vérifie que tu es bien disponible.', 'err');
+        } else {
+            q("UPDATE bookings SET status = 'refused', admin_note = ?, decided_at = ? WHERE id = ?", [$note, now(), $b['id']]);
+            flash('Demande de rendez-vous refusée : le créneau est de nouveau libre.', 'info');
+        }
+    }
+    redirect('demandes.php');
+}
+
 if (is_post()) {
     csrf_check();
     $r = one("SELECT * FROM requests WHERE id = ? AND status = 'pending'", [(int) post('request_id')]);
@@ -25,10 +49,34 @@ if (is_post()) {
 $pending = all("SELECT r.*, c.company, c.contact, i.details AS cur_details FROM requests r JOIN clients c ON c.id = r.client_id JOIN interventions i ON i.id = r.intervention_id WHERE r.status = 'pending' ORDER BY r.created_at");
 $done = all("SELECT r.*, c.company FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.status <> 'pending' ORDER BY r.decided_at DESC LIMIT 30");
 
+$bkPending = all("SELECT b.*, c.company, c.contact, c.city FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.status = 'pending' ORDER BY b.date");
+$bkDone = all("SELECT b.*, c.company FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.status <> 'pending' ORDER BY b.decided_at DESC LIMIT 20");
+
 shell_start('admin', 'Demandes clients', 'demandes', $a);
 ?>
-<?php if (!$pending): ?><p class="empty" style="margin-bottom:24px">Aucune demande en attente. Les demandes de changement de date ou de prestation de vos clients apparaîtront ici.</p><?php endif; ?>
+<?php if (!$pending && !$bkPending): ?><p class="empty" style="margin-bottom:24px">Aucune demande en attente. Les demandes de rendez-vous, de changement de date ou de prestation de vos clients apparaîtront ici.</p><?php endif; ?>
 <div class="stack">
+<?php foreach ($bkPending as $b): $clash = conflicts_text($b['date'], null, null, (int) $b['id'], $b['slot']); ?>
+  <section class="card" id="b<?= (int) $b['id'] ?>" style="border-color:rgba(240,192,98,.4)">
+    <div class="card-h">
+      <div><p class="eyebrow">Nouveau rendez-vous · reçue le <?= e(fr_short($b['created_at'])) ?></p>
+      <h2><?= e($b['company']) ?><?= $b['city'] ? ' <span class="dim" style="font-weight:400">· ' . e($b['city']) . '</span>' : '' ?></h2></div>
+      <a class="btn ghost sm" href="planning.php?m=<?= e(substr($b['date'], 0, 7)) ?>">Voir le planning</a>
+    </div>
+    <div class="ba"><span class="new"><?= e(ucfirst(fr_date($b['date'], true))) ?> · <?= e(mb_strtolower(SLOT_CHOICES[$b['slot']] ?? '')) ?></span></div>
+    <p class="muted" style="margin-top:8px">Prestation : <?= e($b['title']) ?></p>
+    <p class="hint dispo-hint <?= $clash ? 'busy' : 'free' ?>"><?= $clash ? '⚠ Déjà pris ce jour-là : ' . e($clash) : '✓ Tu es disponible sur ce créneau.' ?></p>
+    <?php if ($b['message']): ?><div class="req-box" style="color:var(--ink);background:var(--bg2);border-color:var(--line)">« <?= e($b['message']) ?> » <span class="dim">— <?= e($b['contact'] ?: $b['company']) ?></span></div><?php endif; ?>
+    <form method="post" style="margin-top:16px">
+      <?= csrf_field() ?><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
+      <div class="field"><label class="f" for="bn<?= (int) $b['id'] ?>">Réponse au client (facultatif)</label><input id="bn<?= (int) $b['id'] ?>" type="text" name="admin_note" placeholder="Ex. : C’est noté, j’arrive vers 8 h 30."></div>
+      <div class="row-actions">
+        <button class="btn ok" type="submit" name="decision" value="accept"><?= icon('check', 18) ?> Confirmer le rendez-vous</button>
+        <button class="btn danger" type="submit" name="decision" value="refuse" data-confirm="Refuser ce rendez-vous ?">Refuser</button>
+      </div>
+    </form>
+  </section>
+<?php endforeach; ?>
 <?php foreach ($pending as $r): ?>
   <section class="card" id="q<?= (int) $r['id'] ?>" style="border-color:rgba(240,192,98,.4)">
     <div class="card-h">
@@ -62,6 +110,23 @@ shell_start('admin', 'Demandes clients', 'demandes', $a);
   </section>
 <?php endforeach; ?>
 </div>
+
+<?php if ($bkDone): ?>
+<h2 class="section-t"><?= icon('calendar') ?> Rendez-vous traités</h2>
+<div class="card tablewrap" style="margin-bottom:24px">
+  <table class="mtable">
+    <thead><tr><th>Client</th><th>Rendez-vous</th><th>Décision</th><th>Le</th><th>Réponse</th></tr></thead>
+    <tbody>
+    <?php foreach ($bkDone as $b): ?>
+      <tr><td><b><?= e($b['company']) ?></b></td>
+      <td><?= e(fr_short($b['date'])) ?> · <?= e(mb_strtolower(SLOT_CHOICES[$b['slot']] ?? '')) ?></td>
+      <td><?= $b['status'] === 'accepted' ? '<span class="badge b-ok">Confirmé</span>' : '<span class="badge b-refused">Refusé</span>' ?></td>
+      <td><?= e(fr_short($b['decided_at'])) ?></td><td class="muted"><?= e($b['admin_note']) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<?php endif; ?>
 
 <?php if ($done): ?>
 <h2 class="section-t"><?= icon('history') ?> Demandes traitées</h2>

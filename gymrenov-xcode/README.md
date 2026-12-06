@@ -1,3 +1,11 @@
+# Version 5.1 : disponibilités partagées avec le site
+
+- À chaque synchro, l'appli envoie au site les créneaux **occupés** des autres calendriers de l'iPhone : Fred et Vitres, perso, et Google Agenda s'il est ajouté dans Réglages → Calendrier → Comptes.
+  - Ne sont pas envoyés : le calendrier GymRénov lui-même, les anniversaires, les abonnements (jours fériés…) et les événements marqués « Disponible ».
+- Le site s'en sert pour t'avertir d'un conflit quand tu planifies, et pour afficher aux clients les jours libres, à demi libres ou complets.
+- Les clients voient seulement « complet », jamais le titre de tes rendez-vous.
+- L'accès au calendrier doit être autorisé (Accueil → Calendrier iPhone).
+
 # Version 5.0 : synchronisée avec le site, nouveau look
 
 - **Synchronisation avec le site GymRénov** (nouveau fichier `SiteSync.swift`). Les clients, les machines et les interventions sont partagés avec l'administration du site, dans les deux sens. Le planning du site arrive dans l'appli, y compris les séries (ex. Portus le samedi).

@@ -48,6 +48,20 @@ try {
             foreach ((array) ($in['facilities'] ?? []) as $f) if (is_array($f)) { apply_facility($f); $counts['facilities']++; }
             foreach ((array) ($in['assets'] ?? []) as $a) if (is_array($a)) { apply_asset($a); $counts['assets']++; }
             foreach ((array) ($in['visits'] ?? []) as $v) if (is_array($v)) { apply_visit($v); $counts['visits']++; }
+            // Rendez-vous des autres calendriers de l'iPhone : remplacent la liste précédente.
+            if (isset($in['busy']) && is_array($in['busy'])) {
+                q("DELETE FROM busy WHERE source = 'phone'");
+                foreach (array_slice($in['busy'], 0, 3000) as $b) {
+                    if (!is_array($b) || !($s = strtotime((string) ($b['start'] ?? ''))) || !($e = strtotime((string) ($b['end'] ?? '')))) continue;
+                    $all = !empty($b['allDay']);
+                    if ($all) { $e = max($s, $e - 1); $startAt = date('Y-m-d 00:00:00', $s); $endAt = date('Y-m-d 23:59:59', $e); }
+                    else { $startAt = date('Y-m-d H:i:s', $s); $endAt = date('Y-m-d H:i:s', max($e, $s + 60)); }
+                    q('INSERT INTO busy(source, uid, title, calendar, start_at, end_at, all_day, created_at) VALUES(?,?,?,?,?,?,?,?)',
+                      ['phone', str_in($b['id'] ?? '', 200), str_in($b['title'] ?? '', 200), str_in($b['calendar'] ?? '', 80), $startAt, $endAt, $all ? 1 : 0, now()]);
+                }
+                $counts['busy'] = count($in['busy']);
+                set_setting('app_last_busy', now());
+            }
             db()->commit();
             $stamp = sync_stamp();
             $pull = sync_pull($since);

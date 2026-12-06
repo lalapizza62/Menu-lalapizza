@@ -95,12 +95,13 @@ SQL);
         if ($ver >= 2) $pdo->exec('PRAGMA user_version = 3');
     }
     if ($ver < 4) migrate_v4($pdo);
+    if ($ver < 5) migrate_v5($pdo);
     if ($ver < 2) {
         // Lien entre le catalogue du site et les modèles de l'appli Devis / Intervention
         foreach (APP_MODEL_MAP as $appId => [$brand, $name]) {
             $pdo->prepare('UPDATE models SET app_id = ? WHERE app_id IS NULL AND brand = ? AND name = ?')->execute([$appId, $brand, $name]);
         }
-        $pdo->exec('PRAGMA user_version = 4');
+        $pdo->exec('PRAGMA user_version = 5');
     }
 }
 
@@ -217,4 +218,27 @@ function migrate_v4(PDO $pdo): void
         }
     }
     $pdo->exec('PRAGMA user_version = 4');
+}
+
+/**
+ * Version 5 : disponibilités. Rendez-vous du téléphone (Fred et Vitres, perso, Google…)
+ * envoyés par l'appli, jours bloqués à la main, et demandes de rendez-vous des clients.
+ */
+function migrate_v5(PDO $pdo): void
+{
+    $pdo->exec(<<<SQL
+CREATE TABLE IF NOT EXISTS busy (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, uid TEXT, title TEXT, calendar TEXT,
+  start_at TEXT NOT NULL, end_at TEXT NOT NULL, all_day INTEGER DEFAULT 0, created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_busy_range ON busy(start_at, end_at);
+CREATE TABLE IF NOT EXISTS bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, slot TEXT NOT NULL, title TEXT, message TEXT, status TEXT DEFAULT 'pending',
+  admin_note TEXT, intervention_id INTEGER REFERENCES interventions(id) ON DELETE SET NULL,
+  created_at TEXT, decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_book_date ON bookings(date);
+SQL);
+    $pdo->exec('PRAGMA user_version = 5');
 }

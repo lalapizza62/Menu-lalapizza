@@ -16,6 +16,16 @@ if (is_post()) {
             set_setting('app_token_hash', '');
             flash('Code effacé : l’appli ne peut plus se synchroniser tant que vous n’en générez pas un nouveau.', 'info');
             redirect('appli.php');
+        case 'dispo':
+            $days = array_values(array_intersect(array_map('strval', (array) ($_POST['closed'] ?? [])), ['0','1','2','3','4','5','6']));
+            set_setting('closed_days', implode(',', $days));
+            set_setting('visit_minutes', (string) max(30, min(600, (int) post('visit_minutes'))));
+            flash('Disponibilités enregistrées.');
+            redirect('appli.php#agenda');
+        case 'ics_new':
+            set_setting('ics_token', bin2hex(random_bytes(16)));
+            flash('Nouveau lien d’agenda créé : l’ancien ne marche plus, réabonnez le téléphone et Google Agenda.', 'info');
+            redirect('appli.php#agenda');
         case 'download':
             $name = basename(post('file'));
             $path = DATA_DIR . '/app-backups/' . $name;
@@ -38,6 +48,11 @@ $counts = [
     'Machines' => (int) val('SELECT COUNT(*) FROM equipment'),
     'RDV à venir' => (int) val("SELECT COUNT(*) FROM interventions WHERE status = 'planned' AND date >= ?", [date('Y-m-d')]),
 ];
+$icsUrl = $siteUrl . 'agenda.php?k=' . ics_token();
+$webcal = preg_replace('#^https?://#', 'webcal://', $icsUrl);
+$phoneBusy = (int) val("SELECT COUNT(*) FROM busy WHERE source = 'phone' AND end_at >= ?", [date('Y-m-d')]);
+$lastBusy = setting('app_last_busy');
+$closed = closed_days();
 shell_start('admin', 'Appli iPhone', 'appli', $a);
 ?>
 <?php if ($newCode): ?>
@@ -74,6 +89,33 @@ shell_start('admin', 'Appli iPhone', 'appli', $a);
       <li>Devis, factures Qonto, contrats, inventaires : restent dans l’appli, et sont copiés ici à chaque <b>sauvegarde</b>.</li>
     </ul>
   </div>
+</div>
+
+<div class="card" id="agenda" style="margin-top:18px">
+  <div class="card-h"><h2><?= icon('calendar') ?> Mon planning sur le téléphone et Google Agenda (Gmail)</h2></div>
+  <p class="muted">Ce lien d’abonnement affiche toutes les interventions GymRénov et vos jours bloqués dans l’agenda de votre choix. Il se met à jour tout seul (environ toutes les heures).</p>
+  <div style="margin-top:12px">
+    <div><span class="f">Lien d’abonnement</span><div class="lcd mono" id="ics" style="word-break:break-all"><?= e($icsUrl) ?></div><button class="btn ghost sm" type="button" data-copy="#ics">Copier</button></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div><h3 style="margin-bottom:6px">Google Agenda / Gmail</h3>
+      <ol class="muted" style="padding-left:18px;line-height:1.6"><li>Sur un ordinateur, ouvrez <b>calendar.google.com</b>.</li><li>À gauche, <b>Autres agendas → + → À partir de l’URL</b>.</li><li>Collez le lien ci-dessus, puis <b>Ajouter un agenda</b>.</li></ol></div>
+    <div><h3 style="margin-bottom:6px">iPhone</h3>
+      <p class="muted">L’appli GymRénov met déjà vos rendez-vous dans le calendrier orange <b>« GymRénov »</b> de l’iPhone : pas besoin de vous abonner en plus (sinon ils apparaîtraient en double). Sur un autre téléphone ou iPad : <a href="<?= e($webcal) ?>">touchez ici pour s’abonner</a>.</p></div>
+  </div>
+  <div class="hr" style="margin:16px 0;border-top:1px solid var(--line)"></div>
+  <h3 style="margin-bottom:6px">Vos autres rendez-vous (Fred et Vitres, perso…)</h3>
+  <p class="muted">À chaque synchro, l’appli envoie au site les créneaux <b>occupés</b> des autres calendriers de l’iPhone (y compris votre Google Agenda s’il est ajouté dans <b>Réglages → Calendrier → Comptes</b>). Seuls les horaires et le titre servent à bloquer : vos clients voient juste « complet ».
+    <br><?= $phoneBusy ? '<b>' . $phoneBusy . '</b> créneau(x) occupé(s) reçu(s) de l’iPhone' . ($lastBusy ? ' · dernière mise à jour le ' . e(fr_short($lastBusy)) : '') . '.' : 'Rien reçu pour l’instant : faites une synchro depuis l’appli (version 5.1).' ?></p>
+  <form method="post" style="margin-top:14px"><?= csrf_field() ?><input type="hidden" name="action" value="dispo">
+    <span class="f-lbl">Jours où vous ne travaillez jamais (fermé pour les clients)</span>
+    <div class="slot-pick" style="margin:6px 0 12px">
+      <?php foreach (['1' => 'Lun', '2' => 'Mar', '3' => 'Mer', '4' => 'Jeu', '5' => 'Ven', '6' => 'Sam', '0' => 'Dim'] as $k => $l): ?><label><input type="checkbox" name="closed[]" value="<?= $k ?>"<?= in_array((int) $k, $closed, true) ? ' checked' : '' ?>> <?= $l ?></label><?php endforeach; ?>
+    </div>
+    <div class="field" style="max-width:280px"><label class="f" for="vm">Durée d’une intervention avec heure (minutes)</label><input id="vm" type="number" name="visit_minutes" min="30" max="600" step="15" value="<?= (int) visit_minutes() ?>"></div>
+    <div class="row-actions"><button class="btn" type="submit">Enregistrer</button><a class="btn ghost sm" href="planning.php#dispo">Bloquer des jours</a></div>
+  </form>
+  <form method="post" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="action" value="ics_new"><button class="btn ghost sm" type="submit" data-confirm="Créer un nouveau lien ? L’ancien arrêtera de fonctionner.">Changer le lien d’agenda</button></form>
 </div>
 
 <div class="card" style="margin-top:18px">

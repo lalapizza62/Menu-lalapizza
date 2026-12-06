@@ -11,7 +11,7 @@ define('APP_DIR', dirname(__DIR__));
 define('DATA_DIR', APP_DIR . '/data');
 define('UPLOAD_DIR', APP_DIR . '/uploads');
 define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
-define('APP_VERSION', '2.4.0');
+define('APP_VERSION', '2.5.0');
 
 date_default_timezone_set('Europe/Paris');
 mb_internal_encoding('UTF-8');
@@ -320,7 +320,7 @@ function notify_admin(string $subject, string $body): void
     @mail($to, '=?UTF-8?B?' . base64_encode('[GymRénov] ' . $subject) . '?=', $body, $headers);
 }
 
-function pending_requests_count(): int { return (int) val("SELECT COUNT(*) FROM requests WHERE status = 'pending'"); }
+function pending_requests_count(): int { return (int) val("SELECT COUNT(*) FROM requests WHERE status = 'pending'") + (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'pending'"); }
 function unread_messages_count(): int { return (int) val("SELECT COUNT(*) FROM messages WHERE is_read = 0"); }
 
 const FR_MONTHS_SHORT = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -451,3 +451,5 @@ function site_image_slots(): array
 function site_img(string $key): string { return setting($key); }
 function site_logo(): string { return setting('img_logo') ?: 'assets/img/logo-dark.png'; }
 function is_video_path(string $p): bool { return (bool) preg_match('/\.(mp4|webm|mov)$/i', $p); }
+
+require_once __DIR__ . '/dispo.php';

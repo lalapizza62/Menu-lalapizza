@@ -133,3 +133,12 @@ Toutes vos données sont dans `data/` (base `gymrenov.sqlite` et PDF dans `data/
 - Dossiers `data/` et `inc/` inaccessibles depuis le web
 - Aucun fichier envoyé ne peut être exécuté
 - Chaque client ne voit que ses propres données
+
+## Disponibilités, agenda du téléphone et rendez-vous clients (v2.5)
+
+- **Planning (admin)** : la carte « Mes indisponibilités » permet de bloquer des jours ou des demi-journées (congés, autre chantier). En planifiant, le site prévient si le créneau est déjà pris.
+- **Rendez-vous de l'iPhone** : l'appli 5.1 envoie au site, à chaque synchro, les créneaux occupés de tes autres calendriers (Fred et Vitres, perso, Google Agenda ajouté sur l'iPhone). Les clients ne voient jamais leur titre, seulement « complet ».
+- **Google Agenda / Gmail** : Administration → Appli iPhone → « Mon planning sur le téléphone ». Copie le lien d'abonnement, puis sur calendar.google.com → Autres agendas → + → À partir de l'URL. Toutes les interventions GymRénov s'y affichent et se mettent à jour toutes seules.
+- **Espace client** : dans « Mon planning », chaque jour indique Libre, Matin libre, Aprèm libre, Complet ou Fermé. Le client choisit un jour libre et un créneau (matin, après-midi ou journée entière). La demande arrive dans **Demandes** : « Confirmer » l'ajoute au planning, et donc à l'iPhone et à Google.
+- Jours fermés (ex. dimanche) et durée d'une intervention : Appli iPhone → même carte.
+- Horaires utilisés : matin 8 h – 12 h 30, après-midi 12 h 30 – 19 h.

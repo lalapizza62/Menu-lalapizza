@@ -3169,6 +3169,39 @@ final class PhoneCalendarSync: ObservableObject {
             .sorted { $0.start < $1.start }
     }
 
+    /// Créneaux occupés des AUTRES calendriers de l'iPhone (Fred et Vitres, perso, Google…),
+    /// envoyés au site pour éviter les doubles réservations. Le calendrier GymRénov, les anniversaires,
+    /// les abonnements (jours fériés, flux du site) et les événements marqués « Disponible » sont ignorés.
+    func busyForSite() -> [[String: Any]]? {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: Date())
+        guard let end = cal.date(byAdding: .day, value: 200, to: start) else { return nil }
+        let ownID = UserDefaults.standard.string(forKey: calendarKey)
+        let calendars = store.calendars(for: .event).filter {
+            $0.calendarIdentifier != ownID && $0.type != .birthday && $0.type != .subscription
+                && !$0.title.localizedCaseInsensitiveContains("GymRénov")
+        }
+        guard !calendars.isEmpty else { return [] }
+        let iso = ISO8601DateFormatter()
+        iso.timeZone = TimeZone.current
+        iso.formatOptions = [.withInternetDateTime]
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
+        let events = store.events(matching: predicate)
+            .filter { $0.availability != .free && $0.status != .canceled }
+            .prefix(1500)
+        return events.map { event in
+            [
+                "id": event.eventIdentifier ?? UUID().uuidString,
+                "title": event.title ?? "Rendez-vous",
+                "calendar": event.calendar.title,
+                "start": iso.string(from: event.startDate),
+                "end": iso.string(from: event.endDate),
+                "allDay": event.isAllDay
+            ] as [String: Any]
+        }
+    }
+
     private func dedicatedCalendar() throws -> EKCalendar {
         if let id = UserDefaults.standard.string(forKey: calendarKey),
            let existing = store.calendar(withIdentifier: id), existing.allowsContentModifications {

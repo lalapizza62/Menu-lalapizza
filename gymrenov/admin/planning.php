@@ -39,6 +39,29 @@ if (is_post() && post('action') === 'series_days') {
     redirect('planning.php' . (get('client') ? '?client=' . (int) get('client') : '') . '#series');
 }
 
+// ---------- Indisponibilités (jours ou demi-journées bloqués à la main) ----------
+if (is_post() && post('action') === 'block_add') {
+    csrf_check();
+    $from = post('b_from'); $to = post('b_to') ?: $from; $slot = post('b_slot');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) || $to < $from) { flash('Indiquez des dates valides.', 'err'); redirect('planning.php#dispo'); }
+    $all = !isset(SLOTS[$slot]);
+    [$hs, $he] = $all ? ['00:00', '23:59'] : [SLOTS[$slot][0], SLOTS[$slot][1]];
+    $n = 0;
+    if ($all) { q('INSERT INTO busy(source, title, start_at, end_at, all_day, created_at) VALUES(?,?,?,?,1,?)', ['manual', mb_substr(post('b_title'), 0, 120), "$from 00:00:00", "$to 23:59:59", now()]); $n = 1; }
+    else for ($d = strtotime($from); $d <= strtotime($to) && $n < 400; $d = strtotime('+1 day', $d), $n++) {
+        $day = date('Y-m-d', $d);
+        q('INSERT INTO busy(source, title, start_at, end_at, all_day, created_at) VALUES(?,?,?,?,0,?)', ['manual', mb_substr(post('b_title'), 0, 120), "$day $hs:00", "$day $he:00", now()]);
+    }
+    flash('Indisponibilité enregistrée : les clients ne pourront pas réserver ' . ($from === $to ? 'ce jour-là' : 'sur cette période') . ($all ? '' : ' (' . mb_strtolower(SLOTS[$slot][2]) . ')') . '.');
+    redirect('planning.php?m=' . substr($from, 0, 7) . '#dispo');
+}
+if (is_post() && post('action') === 'block_del') {
+    csrf_check();
+    q("DELETE FROM busy WHERE id = ? AND source = 'manual'", [(int) post('busy_id')]);
+    flash('Indisponibilité retirée.', 'info');
+    redirect('planning.php#dispo');
+}
+
 if (is_post()) {
     csrf_check();
     $cid = (int) post('client_id');
@@ -49,6 +72,7 @@ if (is_post()) {
         redirect('planning.php');
     }
     if ($time !== '' && !preg_match('/^\d{2}:\d{2}$/', $time)) $time = '';
+    $clash = conflicts_text(isset(REPEATS[$repeat]) ? snap_day($date, parse_days($_POST['days'] ?? [])) : $date, $time ?: null);
     db()->beginTransaction();
     if (isset(REPEATS[$repeat])) {
         $open = post('forever') === '1';
@@ -74,6 +98,7 @@ if (is_post()) {
         db()->commit();
         flash('Intervention planifiée.');
     }
+    if ($clash !== '') flash('⚠ Attention, ce créneau était déjà pris : ' . $clash . '. Vérifie que tu es bien disponible.', 'err');
     redirect('planning.php?m=' . substr($date, 0, 7) . (get('client') ? '&client=' . (int) get('client') : ''));
 }
 
@@ -96,7 +121,16 @@ shell_start('admin', 'Planning', 'planning', $a);
   <a class="btn ghost" href="../export.php?what=planning&amp;m=<?= e($ym) ?><?= $filter ? '&amp;client=' . $filter : '' ?>"><?= icon('download', 18) ?> PDF / image</a>
 </form>
 
-<?php render_calendar($y, $m, $events, 'admin', $filter ? 'client=' . $filter : ''); ?>
+<?php
+$monthFrom = sprintf('%s-01', $ym); $monthTo = date('Y-m-t', strtotime($monthFrom));
+$busyMonth = busy_map($monthFrom, $monthTo);
+$extraBusy = [];
+foreach ($busyMonth as $d => $sl) {
+    $seen = [];
+    foreach ($sl as $k => $list) foreach ($list as [$kind, $label]) if ($kind !== 'gym' && !isset($seen[$label])) { $seen[$label] = true; $extraBusy[$d][] = [$kind, $label]; }
+}
+render_calendar($y, $m, $events, 'admin', $filter ? 'client=' . $filter : '', ['busy' => $extraBusy, 'avail' => availability($monthFrom, $monthTo)]);
+?>
 
 <?php
 $series = all('SELECT s.*, c.company, (SELECT MIN(date) FROM interventions i WHERE i.series_id = s.id AND i.status = \'planned\' AND i.date >= ?) AS next_date,
@@ -132,6 +166,37 @@ if ($series): ?>
 </section>
 <?php endif; ?>
 
+<?php
+$manual = all("SELECT * FROM busy WHERE source = 'manual' AND end_at >= ? ORDER BY start_at LIMIT 60", [date('Y-m-d 00:00:00')]);
+$phoneCount = (int) val("SELECT COUNT(*) FROM busy WHERE source = 'phone' AND end_at >= ?", [date('Y-m-d 00:00:00')]);
+?>
+<section class="card" id="dispo" style="margin-top:22px">
+  <div class="card-h"><h2><?= icon('lock') ?> Mes indisponibilités</h2><a class="link" href="appli.php#agenda">Voir mon planning sur le téléphone / Gmail →</a></div>
+  <p class="muted" style="margin-bottom:12px">Les jours pris ne sont plus proposés aux clients et sont signalés quand tu planifies. Sont pris automatiquement : tes interventions GymRénov<?= $phoneCount ? ', <b>' . $phoneCount . ' rendez-vous de ton iPhone</b> (Fred et Vitres, perso, Google…)' : ', les rendez-vous de ton iPhone (une fois l’appli connectée)' ?> et les demandes de clients en attente. Bloque ici le reste (congés, autre chantier…).</p>
+  <form method="post" class="grid g3" style="align-items:end">
+    <?= csrf_field() ?><input type="hidden" name="action" value="block_add">
+    <div class="field"><label class="f" for="bf">Du</label><input id="bf" type="date" name="b_from" required value="<?= e(date('Y-m-d')) ?>"></div>
+    <div class="field"><label class="f" for="bt">Au (inclus)</label><input id="bt" type="date" name="b_to"></div>
+    <div class="field"><label class="f" for="bs">Créneau</label><select id="bs" name="b_slot"><option value="day">Journée entière</option><option value="am">Matin</option><option value="pm">Après-midi</option></select></div>
+    <div class="field" style="grid-column:1/-2"><label class="f" for="bm">Motif (pour toi, jamais montré aux clients)</label><input id="bm" type="text" name="b_title" placeholder="Ex. : Vitres chez M. Dupont, congés…"></div>
+    <div class="field"><button class="btn block" type="submit">Bloquer</button></div>
+  </form>
+  <?php if ($manual): ?>
+  <div class="list" style="margin-top:10px">
+    <?php foreach ($manual as $b): ?>
+      <form method="post" class="item" style="grid-template-columns:1fr auto">
+        <?= csrf_field() ?><input type="hidden" name="action" value="block_del"><input type="hidden" name="busy_id" value="<?= (int) $b['id'] ?>">
+        <div><h4><?= e($b['title'] ?: 'Indisponible') ?></h4><p><?php
+          $s1 = substr($b['start_at'], 0, 10); $s2 = substr($b['end_at'], 0, 10);
+          echo e(ucfirst(fr_date($s1, true)) . ($s2 !== $s1 ? ' → ' . fr_date($s2, true) : ''));
+          echo $b['all_day'] ? ' · journée' : ' · ' . e(substr($b['start_at'], 11, 5) . '–' . substr($b['end_at'], 11, 5)); ?></p></div>
+        <button class="btn ghost sm" type="submit" data-confirm="Retirer cette indisponibilité ?"><?= icon('trash', 14) ?> Retirer</button>
+      </form>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
+</section>
+
 <form class="card" id="new" method="post" style="margin-top:22px">
   <?= csrf_field() ?>
   <div class="card-h"><h2><?= icon('plus') ?> Planifier une intervention</h2></div>
@@ -139,7 +204,7 @@ if ($series): ?>
   <div class="grid g3">
     <div class="field"><label class="f" for="cl">Client</label>
       <select id="cl" name="client_id" required><?php foreach ($clients as $cl): ?><option value="<?= (int) $cl['id'] ?>"<?= $filter === (int) $cl['id'] ? ' selected' : '' ?>><?= e($cl['company']) ?></option><?php endforeach; ?></select></div>
-    <div class="field"><label class="f" for="d">Date</label><input id="d" type="date" name="date" required value="<?= e(date('Y-m-d')) ?>"></div>
+    <div class="field"><label class="f" for="d">Date</label><input id="d" type="date" name="date" required value="<?= e(date('Y-m-d')) ?>"><p class="hint dispo-hint" id="dHint" aria-live="polite"></p></div>
     <div class="field"><label class="f" for="t">Heure (facultatif)</label><input id="t" type="time" name="time"></div>
   </div>
   <div class="field"><label class="f" for="ti">Prestation</label><input id="ti" type="text" name="title" required list="prestations" placeholder="Ex. : Entretien complet des ergos"><?= prestation_datalist() ?></div>
@@ -165,7 +230,28 @@ if ($series): ?>
   <button class="btn" type="submit">Planifier</button>
   <?php endif; ?>
 </form>
+<?php
+$bm = busy_map(date('Y-m-d'), date('Y-m-d', strtotime('+400 days')));
+$hint = [];
+foreach ($bm as $d => $sl) foreach (['am', 'pm'] as $k) foreach ($sl[$k] ?? [] as [, $l]) $hint[$d][$k][] = $l;
+foreach ($hint as $d => $sl) foreach ($sl as $k => $l) $hint[$d][$k] = array_values(array_unique($l));
+?>
 <script>
+(() => {
+  const B = <?= json_encode($hint, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, CLOSED = <?= json_encode(closed_days()) ?>;
+  const f = document.getElementById('new'); if (!f || !f.date) return;
+  const h = document.getElementById('dHint');
+  function hint(){
+    const d = f.date.value, t = f.time.value, b = B[d] || {};
+    if (!d) { h.textContent = ''; return; }
+    const day = new Date(d + 'T12:00').getDay();
+    const slots = !t ? ['am', 'pm'] : (t < '12:30' ? ['am'] : ['pm']);
+    const hits = [...new Set(slots.flatMap(k => b[k] || []))];
+    h.className = 'hint dispo-hint ' + (hits.length || CLOSED.includes(day) ? 'busy' : 'free');
+    h.textContent = CLOSED.includes(day) ? 'Jour fermé dans tes réglages.' : hits.length ? '⚠ Déjà pris : ' + hits.join(' ; ') : '✓ Tu es disponible' + (t ? ' sur ce créneau.' : ' toute la journée.');
+  }
+  f.date.addEventListener('input', hint); f.time.addEventListener('input', hint); hint();
+})();
 (() => {
   const f = document.getElementById('new'); if (!f || !f.date) return;
   const R = <?= json_encode(array_map(fn($r) => [$r[1], $r[2]], REPEATS)) ?>;

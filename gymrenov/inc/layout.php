@@ -132,7 +132,7 @@ function shell_end(): void
  * $events : liste de lignes interventions (avec client_company éventuel et pending).
  * $mode : 'admin' (liens vers la fiche) ou 'client' (ouvre le panneau de détail).
  */
-function render_calendar(int $y, int $m, array $events, string $mode, string $baseQuery = ''): void
+function render_calendar(int $y, int $m, array $events, string $mode, string $baseQuery = '', array $extra = []): void
 {
     $first = mktime(0, 0, 0, $m, 1, $y);
     $daysIn = (int) date('t', $first);
@@ -158,9 +158,13 @@ function render_calendar(int $y, int $m, array $events, string $mode, string $ba
         $iso = sprintf('%04d-%02d-%02d', $y, $m, $d);
         $evs = $byDay[$iso] ?? [];
         $cls = 'cal-cell' . ($iso === $today ? ' today' : '') . ($iso < $today ? ' past' : '') . ($evs ? ' has' : '');
+        $av = $iso > $today ? ($extra['avail'][$iso] ?? null) : null;
+        if ($av) $cls .= ' av-' . $av;
         ?>
-      <div class="<?= $cls ?>">
+      <div class="<?= $cls ?>"<?= $av ? ' data-day="' . $iso . '" data-av="' . $av . '"' : '' ?>>
         <span class="cal-num mono"><?= $d ?></span>
+        <?php if ($av && $mode === 'client'): ?><span class="av-tag"><?= e(['free' => 'Libre', 'am' => 'Matin libre', 'pm' => 'Aprèm libre', 'full' => 'Complet', 'closed' => 'Fermé'][$av] ?? '') ?></span><?php endif; ?>
+        <?php foreach ($extra['busy'][$iso] ?? [] as [$kind, $blabel]): ?><span class="ev ev-busy ev-<?= e($kind) ?>" title="<?= e($blabel) ?>"><i></i><span><?= e($blabel) ?></span></span><?php endforeach; ?>
         <?php foreach ($evs as $ev):
             $label = $mode === 'admin' ? ($ev['client_company'] ?? '') . ' · ' . $ev['title'] : $ev['title'];
             $lbl = ($ev['time'] ? '<small>' . e(substr($ev['time'], 0, 5)) . '</small>' : '') . e($label);
@@ -180,6 +184,8 @@ function render_calendar(int $y, int $m, array $events, string $mode, string $ba
     <span><i class="lg lg-done"></i>Réalisée</span>
     <span><i class="lg lg-pending"></i>Modification en attente</span>
     <span><i class="lg lg-cancelled"></i>Annulée</span>
+    <?php if (!empty($extra['busy'])): ?><span><i class="lg lg-busy"></i>Pris ailleurs (iPhone, bloqué, demande)</span><?php endif; ?>
+    <?php if ($mode === 'client' && !empty($extra['avail'])): ?><span><i class="lg lg-free"></i>Disponible</span><span><i class="lg lg-half"></i>Demi-journée</span><span><i class="lg lg-full"></i>Complet</span><?php endif; ?>
   </div>
 </section>
 <?php }

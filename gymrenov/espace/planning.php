@@ -7,6 +7,27 @@ $cid = (int) $c['id'];
 $today = date('Y-m-d');
 
 // ---------- Demandes de modification ----------
+// ---------- Demande de rendez-vous ----------
+if (is_post() && post('action') === 'book') {
+    csrf_check();
+    $date = post('date'); $slot = post('slot'); $title = mb_substr(post('title'), 0, 160); $msg = mb_substr(post('message'), 0, 2000);
+    $back = 'planning.php?m=' . (preg_match('/^\d{4}-\d{2}/', $date) ? substr($date, 0, 7) : date('Y-m')) . '#book';
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date <= $today || $date > date('Y-m-d', strtotime('+1 year')) || !isset(SLOT_CHOICES[$slot])) { flash('Choisissez un jour à venir et un créneau.', 'err'); redirect($back); }
+    $state = availability($date, $date)[$date] ?? 'full';
+    if (!slot_fits($state, $slot)) { flash('Désolé, ce créneau vient d’être pris (' . mb_strtolower(AVAIL_LABELS[$state]) . '). Choisissez un autre jour.', 'err'); redirect($back); }
+    if ($title === '') $title = 'Entretien des machines';
+    q('INSERT INTO bookings(client_id, date, slot, title, message, status, created_at) VALUES(?,?,?,?,?,?,?)', [$cid, $date, $slot, $title, $msg, 'pending', now()]);
+    notify_admin('Demande de rendez-vous – ' . $c['company'], "{$c['company']} demande un rendez-vous le " . fr_date($date, true) . ' (' . mb_strtolower(SLOT_CHOICES[$slot]) . ").\nPrestation : $title\nMessage : $msg");
+    flash('Demande de rendez-vous envoyée. Le créneau est réservé pour vous en attendant la confirmation de GymRénov.');
+    redirect($back);
+}
+if (is_post() && post('action') === 'book_cancel') {
+    csrf_check();
+    q("DELETE FROM bookings WHERE id = ? AND client_id = ? AND status = 'pending'", [(int) post('booking_id'), $cid]);
+    flash('Demande de rendez-vous retirée.', 'info');
+    redirect('planning.php#book');
+}
+
 if (is_post()) {
     csrf_check();
     $iid = (int) post('intervention_id');
@@ -75,11 +96,43 @@ foreach (array_merge($monthEvents, $upcoming) as $ev) {
 foreach ($monthEvents as &$ev) $ev['pending'] = isset($pending[$ev['id']]);
 unset($ev);
 
+$availFrom = date('Y-m-d', strtotime('+1 day'));
+$availAll = availability($availFrom, date('Y-m-d', strtotime('+1 year')));
+$myBookings = all("SELECT * FROM bookings WHERE client_id = ? AND (status = 'pending' OR decided_at >= ?) ORDER BY date", [$cid, date('Y-m-d', strtotime('-30 days'))]);
 shell_start('client', 'Mon planning', 'planning', $c);
 ?>
 <p class="row-actions" style="margin:0 0 14px"><a class="btn ghost sm" href="../export.php?what=planning&amp;from=espace&amp;m=<?= e($ym) ?>"><?= icon('download', 16) ?> PDF / image du calendrier</a></p>
 <div class="cols">
-  <div><?php render_calendar($y, $m, $monthEvents, 'client'); ?></div>
+  <div class="book"><?php render_calendar($y, $m, $monthEvents, 'client', '', ['avail' => $availAll]); ?>
+    <p class="hint" style="margin-top:8px">Touchez un jour <b style="color:var(--ok)">libre</b> pour demander un rendez-vous.</p></div>
+  <div class="stack">
+  <form class="card" id="book" method="post">
+    <?= csrf_field() ?><input type="hidden" name="action" value="book">
+    <div class="card-h"><h2><?= icon('calendar') ?> Prendre rendez-vous</h2></div>
+    <div class="field"><label class="f" for="bk-date">Jour souhaité</label><input id="bk-date" type="date" name="date" required min="<?= e($availFrom) ?>" max="<?= e(date('Y-m-d', strtotime('+1 year'))) ?>"><p class="hint dispo-hint" id="bk-hint" aria-live="polite">Choisissez un jour dans le calendrier ou ici.</p></div>
+    <div class="field"><span class="f-lbl">Créneau</span>
+      <div class="slot-pick" id="bk-slots">
+        <?php foreach (SLOT_CHOICES as $k => $l): ?><label><input type="radio" name="slot" value="<?= $k ?>" required disabled> <?= e($l) ?></label><?php endforeach; ?>
+      </div></div>
+    <div class="field"><label class="f" for="bk-title">Prestation</label><input id="bk-title" type="text" name="title" maxlength="160" list="prestations" placeholder="Ex. : Entretien complet des ergos"><?= prestation_datalist() ?></div>
+    <div class="field"><label class="f" for="bk-msg">Message (facultatif)</label><textarea id="bk-msg" name="message" rows="2" placeholder="Ex. : accès par la porte arrière, 10 machines."></textarea></div>
+    <button class="btn block" type="submit" id="bk-go" disabled>Demander ce rendez-vous</button>
+    <p class="hint">Le créneau vous est réservé dès l’envoi. GymRénov confirme ensuite le rendez-vous, qui apparaît alors dans votre planning.</p>
+    <?php if ($myBookings): ?>
+      <div class="list" style="margin-top:14px">
+      <?php foreach ($myBookings as $bk): ?>
+        <div class="item" style="grid-template-columns:1fr auto">
+          <div><h4><?= e(ucfirst(fr_date($bk['date'], true))) ?> · <?= e(mb_strtolower(SLOT_CHOICES[$bk['slot']] ?? '')) ?></h4>
+            <p><?= e($bk['title']) ?><?= $bk['admin_note'] ? ' · « ' . e($bk['admin_note']) . ' »' : '' ?></p></div>
+          <?php if ($bk['status'] === 'pending'): ?>
+            <span class="row-actions"><span class="badge b-pending">En attente</span><button class="btn ghost sm" type="submit" form="bkc<?= (int) $bk['id'] ?>" data-confirm="Retirer cette demande ?">Retirer</button></span>
+          <?php else: ?><?= $bk['status'] === 'accepted' ? '<span class="badge b-ok">Confirmé</span>' : '<span class="badge b-refused">Refusé</span>' ?><?php endif; ?>
+        </div>
+      <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </form>
+  <?php foreach ($myBookings as $bk): if ($bk['status'] === 'pending'): ?><form id="bkc<?= (int) $bk['id'] ?>" method="post" hidden><?= csrf_field() ?><input type="hidden" name="action" value="book_cancel"><input type="hidden" name="booking_id" value="<?= (int) $bk['id'] ?>"></form><?php endif; endforeach; ?>
   <section class="card">
     <div class="card-h"><h2><?= icon('list') ?> Prochaines interventions</h2></div>
     <?php if (!$upcoming): ?><p class="empty">Aucune intervention à venir.</p><?php else: ?>
@@ -95,6 +148,7 @@ shell_start('client', 'Mon planning', 'planning', $c);
     <?php endif; ?>
     <p class="hint" style="margin-top:16px">Touchez une intervention pour voir le détail et demander une modification de date ou de prestation. Toute modification est appliquée après validation par GymRénov.</p>
   </section>
+  </div>
 </div>
 
 <dialog id="ev-dialog" aria-labelledby="ev-title">
@@ -143,5 +197,34 @@ shell_start('client', 'Mon planning', 'planning', $c);
     </div>
   </div>
 </dialog>
+<script>
+(() => {
+  const AV = <?= json_encode($availAll) ?>, L = <?= json_encode(AVAIL_LABELS, JSON_UNESCAPED_UNICODE) ?>;
+  const f = document.getElementById('book'); if (!f) return;
+  const inp = f.date, hint = document.getElementById('bk-hint'), go = document.getElementById('bk-go');
+  const radios = [...f.querySelectorAll('input[name=slot]')];
+  function upd(){
+    const st = AV[inp.value];
+    document.querySelectorAll('.book .cal-cell.picked').forEach(c => c.classList.remove('picked'));
+    const cell = document.querySelector('.book .cal-cell[data-day="' + inp.value + '"]'); if (cell) cell.classList.add('picked');
+    if (!inp.value || !st) { hint.className = 'hint dispo-hint'; hint.textContent = inp.value ? 'Choisissez un jour à venir.' : 'Choisissez un jour dans le calendrier ou ici.'; radios.forEach(r => { r.disabled = true; r.checked = false; }); go.disabled = true; return; }
+    const ok = { am: st === 'free' || st === 'am', pm: st === 'free' || st === 'pm', day: st === 'free' };
+    radios.forEach(r => { r.disabled = !ok[r.value]; if (r.disabled) r.checked = false; });
+    if (!radios.some(r => r.checked)) { const first = radios.find(r => !r.disabled && r.value !== 'day') || radios.find(r => !r.disabled); if (first) first.checked = true; }
+    const any = radios.some(r => !r.disabled);
+    hint.className = 'hint dispo-hint ' + (any ? 'free' : 'busy');
+    hint.textContent = (any ? '✓ ' : '✗ ') + L[st] + (any ? '' : ' : choisissez un autre jour.');
+    go.disabled = !any;
+  }
+  inp.addEventListener('input', upd); inp.addEventListener('change', upd);
+  document.querySelectorAll('.book .cal-cell[data-day]').forEach(c => c.addEventListener('click', e => {
+    if (e.target.closest('[data-ev]')) return;
+    if (!['free', 'am', 'pm'].includes(c.dataset.av)) return;
+    inp.value = c.dataset.day; upd();
+    if (window.innerWidth < 900) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  upd();
+})();
+</script>
 <script type="application/json" id="ev-data"><?= json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
 <?php shell_end();

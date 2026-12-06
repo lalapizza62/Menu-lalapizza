@@ -207,7 +207,7 @@ final class SiteSync: ObservableObject {
                 return dict
             }
         }
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "since": state.stamp,
             "device": UIDevice.current.name,
             "facilities": payload(store.facilities, "facility") { $0.id },
@@ -215,6 +215,8 @@ final class SiteSync: ObservableObject {
             "visits": payload(store.visits, "visit") { $0.id },
             "deleted": tombstones.map { ["kind": $0.kind, "id": $0.id] }
         ]
+        // Rendez-vous des autres calendriers de l'iPhone → créneaux « pris » sur le site.
+        if let busy = PhoneCalendarSync.shared.busyForSite() { body["busy"] = busy }
         request(base: siteURL, token: token, action: "sync", body: body) { result in
             switch result {
             case .failure(let error):

@@ -1,0 +1,95 @@
+<?php
+/** Création des tables (idempotente) et valeurs par défaut. */
+
+function schema_ensure(PDO $pdo): void
+{
+    $pdo->exec(<<<SQL
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS admins (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, name TEXT,
+  password_hash TEXT NOT NULL, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS clients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, contact TEXT, email TEXT UNIQUE NOT NULL COLLATE NOCASE,
+  phone TEXT, address TEXT, notes TEXT, password_hash TEXT, must_change_pw INTEGER DEFAULT 1,
+  active INTEGER DEFAULT 1, last_login TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS models (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, family TEXT NOT NULL, brand TEXT, name TEXT NOT NULL,
+  photo TEXT, sort INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS equipment (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  model_id INTEGER REFERENCES models(id) ON DELETE SET NULL, label TEXT, serial TEXT,
+  firmware_ok INTEGER DEFAULT 0, firmware_date TEXT, firmware_version TEXT,
+  state TEXT DEFAULT 'ok', notes TEXT, photo TEXT, sort INTEGER DEFAULT 0, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS interventions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, time TEXT, title TEXT NOT NULL, details TEXT, status TEXT DEFAULT 'planned',
+  series_id TEXT, report TEXT, observations TEXT, done_at TEXT, created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_int_date ON interventions(date);
+CREATE INDEX IF NOT EXISTS idx_int_client ON interventions(client_id);
+CREATE TABLE IF NOT EXISTS intervention_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, intervention_id INTEGER NOT NULL REFERENCES interventions(id) ON DELETE CASCADE,
+  file TEXT NOT NULL, caption TEXT
+);
+CREATE TABLE IF NOT EXISTS intervention_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, intervention_id INTEGER NOT NULL REFERENCES interventions(id) ON DELETE CASCADE,
+  equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  state TEXT DEFAULT 'ok', note TEXT, UNIQUE(intervention_id, equipment_id)
+);
+CREATE TABLE IF NOT EXISTS requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, intervention_id INTEGER NOT NULL REFERENCES interventions(id) ON DELETE CASCADE,
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+  old_date TEXT, old_time TEXT, old_title TEXT,
+  new_date TEXT, new_time TEXT, new_title TEXT, new_details TEXT, message TEXT,
+  status TEXT DEFAULT 'pending', admin_note TEXT, created_at TEXT, decided_at TEXT, seen_by_client INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS gallery (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, file TEXT NOT NULL, title TEXT, caption TEXT,
+  sort INTEGER DEFAULT 0, visible INTEGER DEFAULT 1, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, phone TEXT, company TEXT, body TEXT,
+  is_read INTEGER DEFAULT 0, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, area TEXT, at TEXT);
+SQL);
+
+    if ((int) $pdo->query('SELECT COUNT(*) FROM models')->fetchColumn() === 0) {
+        $seed = [
+            ['rower', 'Concept2', 'RowErg'], ['rower', 'Rogue', 'Echo Rower'], ['rower', 'Assault', 'AssaultRower'],
+            ['ski', 'Concept2', 'SkiErg'], ['ski', 'Rogue', 'Echo SKI'],
+            ['bike', 'Concept2', 'BikeErg'], ['bike', 'Rogue', 'Echo Bike'], ['bike', 'Assault', 'AssaultBike'],
+            ['treadmill', 'Assault', 'AssaultRunner'], ['strength', 'Concept2', 'StrengthErg'],
+        ];
+        $st = $pdo->prepare('INSERT INTO models(family, brand, name, sort) VALUES(?,?,?,?)');
+        foreach ($seed as $i => $m) $st->execute([$m[0], $m[1], $m[2], $i]);
+    }
+}
+
+function default_settings(): array
+{
+    return [
+        'company_name' => 'GymRénov',
+        'contact_phone' => '06 77 46 72 21',
+        'contact_email' => 'gymrenov@gmail.com',
+        'notify_email' => '',
+        'zone' => 'Nord et Pas-de-Calais · Déplacement compris jusqu’à 30 km',
+        'brands' => 'Concept2 · Rogue Echo · Assault',
+        'hero_kicker' => 'Nettoyage · Révision · Mise à jour des ergos',
+        'hero_title' => 'Vos ergos prêts à l’effort.',
+        'hero_text' => 'Nettoyage, démontage, révision et mise à jour des moniteurs de vos rameurs, SkiErg et vélos. Hors créneaux de cours, avec un rapport photo à chaque passage.',
+        'about_title' => 'Un parc machine qui tourne comme au premier jour',
+        'about_text' => "La poussière, la sueur et la magnésie usent vos machines bien plus vite qu’on ne le croit. GymRénov intervient dans votre box, en dehors des créneaux de cours, pour démonter, nettoyer, désinfecter et réviser chaque appareil.\n\nÀ chaque passage, vous recevez un compte rendu détaillé avec l’état de chaque machine, les photos et les points à surveiller. Tout est consultable dans votre espace client.",
+        'steps' => "Démontage|Carters ouverts, ventilateur et volant d’inertie dégagés.\nNettoyage & désinfection|Aspiration, dégraissage, désinfection de toutes les surfaces de contact.\nRévision mécanique|Chaîne graissée et tendue, câbles, sangles, visserie, piles du moniteur.\nMoniteurs à jour|Mise à jour des programmes, numéro de série et rapport photo à chaque passage.",
+        'offers' => "Mensuel|dès 250 €|HT / mois|Votre parc entretenu toute l’année, passages planifiés et suivi en ligne.|1\nPack ergo|dès 13 €|HT / appareil|Remise en état ponctuelle, appareil par appareil.|0\nJournée|dès 100 €|HT / jour|Grand nettoyage, préparation d’une réouverture ou d’un événement.|0",
+        'prices' => "Rameur Concept2 RowErg|14 €|19 €\nRameur Rogue Echo / AssaultRower|16 €|22 €\nSkiErg Concept2|15 €|21 €\nSkiErg Rogue Echo SKI|17 €|24 €\nVélo Concept2 BikeErg|13 €|18 €\nVélo Rogue Echo Bike|15 €|20 €\nVélo AssaultBike|15 €|21 €\nTapis AssaultRunner|20 €|29 €\nConcept2 StrengthErg|15 €|22 €",
+        'prices_note' => 'Prix HT par appareil et par passage, TVA 20 % en sus. Remise volume : −5 % dès 4 machines, −10 % dès 10, −15 % dès 20. En contrat : trimestriel −10 %, 2 fois par an −5 %.',
+        'portal_pitch' => 'Chaque client dispose de son espace sécurisé : planning des interventions, comptes rendus avec photos, inventaire complet de ses machines avec numéros de série et état des mises à jour.',
+        'footer_text' => 'Nettoyage, désinfection et entretien de matériel sportif.',
+        'legal_text' => '',
+    ];
+}

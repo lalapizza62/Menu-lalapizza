@@ -1,0 +1,294 @@
+<?php
+/**
+ * GymRénov – noyau commun (base de données, sessions, sécurité, utilitaires).
+ * Chaque page définit $BASE ('' à la racine, '../' dans admin/ et espace/) avant d'inclure ce fichier.
+ */
+declare(strict_types=1);
+
+if (!isset($BASE)) { $BASE = ''; }
+
+define('APP_DIR', dirname(__DIR__));
+define('DATA_DIR', APP_DIR . '/data');
+define('UPLOAD_DIR', APP_DIR . '/uploads');
+define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
+define('APP_VERSION', '1.0.0');
+
+date_default_timezone_set('Europe/Paris');
+mb_internal_encoding('UTF-8');
+
+// ---------- Session sécurisée ----------
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    session_name('GYMRENOVSESS');
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
+    session_start();
+}
+
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('X-Frame-Options: SAMEORIGIN');
+
+require_once __DIR__ . '/schema.php';
+require_once __DIR__ . '/icons.php';
+
+// ---------- Base de données ----------
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    if (!is_dir(DATA_DIR)) @mkdir(DATA_DIR, 0775, true);
+    $pdo = new PDO('sqlite:' . DB_FILE, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec('PRAGMA foreign_keys = ON');
+    $pdo->exec('PRAGMA busy_timeout = 5000');
+    schema_ensure($pdo);
+    return $pdo;
+}
+
+function q(string $sql, array $p = []): PDOStatement
+{
+    $st = db()->prepare($sql);
+    $st->execute($p);
+    return $st;
+}
+function one(string $sql, array $p = []): ?array { $r = q($sql, $p)->fetch(); return $r ?: null; }
+function all(string $sql, array $p = []): array { return q($sql, $p)->fetchAll(); }
+function val(string $sql, array $p = []) { $r = q($sql, $p)->fetchColumn(); return $r === false ? null : $r; }
+function now(): string { return date('Y-m-d H:i:s'); }
+
+function is_installed(): bool
+{
+    return is_file(DB_FILE) && (int) val('SELECT COUNT(*) FROM admins') > 0;
+}
+
+// ---------- Réglages (textes du site) ----------
+function setting(string $k, string $default = ''): string
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        foreach (all('SELECT k, v FROM settings') as $r) $cache[$r['k']] = $r['v'];
+    }
+    if (array_key_exists($k, $cache)) return (string) $cache[$k];
+    $d = default_settings();
+    return $d[$k] ?? $default;
+}
+function set_setting(string $k, string $v): void
+{
+    q('INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [$k, $v]);
+}
+
+// ---------- Sortie / URL ----------
+function e($s): string { return htmlspecialchars((string) ($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function url(string $path = ''): string { global $BASE; return $BASE . ltrim($path, '/'); }
+function redirect(string $to): void { header('Location: ' . $to); exit; }
+function nl(string $s): string { return nl2br(e($s)); }
+
+function flash(string $msg, string $type = 'ok'): void { $_SESSION['flash'][] = [$type, $msg]; }
+function flashes(): string
+{
+    $out = '';
+    foreach ($_SESSION['flash'] ?? [] as [$t, $m]) $out .= '<div class="flash flash-' . e($t) . '" role="status">' . e($m) . '</div>';
+    unset($_SESSION['flash']);
+    return $out;
+}
+
+// ---------- CSRF ----------
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    return $_SESSION['csrf'];
+}
+function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">'; }
+function csrf_check(): void
+{
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !hash_equals(csrf_token(), (string) ($_POST['csrf'] ?? ''))) {
+        http_response_code(400);
+        if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            exit('Envoi trop lourd pour l’hébergement (maximum ' . ini_get('post_max_size') . ' par envoi). Revenez en arrière et envoyez moins de fichiers à la fois, ou des fichiers plus légers.');
+        }
+        exit('Session expirée. Rechargez la page et réessayez.');
+    }
+}
+function is_post(): bool { return $_SERVER['REQUEST_METHOD'] === 'POST'; }
+function post(string $k, string $d = ''): string { return trim((string) ($_POST[$k] ?? $d)); }
+function get(string $k, string $d = ''): string { return trim((string) ($_GET[$k] ?? $d)); }
+
+// ---------- Authentification ----------
+function client_ip(): string { return substr((string) ($_SERVER['REMOTE_ADDR'] ?? '0'), 0, 64); }
+
+function too_many_attempts(string $area): bool
+{
+    q("DELETE FROM login_attempts WHERE at < ?", [date('Y-m-d H:i:s', time() - 3600)]);
+    $n = (int) val("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND area = ? AND at > ?", [client_ip(), $area, date('Y-m-d H:i:s', time() - 900)]);
+    return $n >= 8;
+}
+function record_failed_attempt(string $area): void { q('INSERT INTO login_attempts(ip, area, at) VALUES(?,?,?)', [client_ip(), $area, now()]); }
+function clear_attempts(string $area): void { q('DELETE FROM login_attempts WHERE ip = ? AND area = ?', [client_ip(), $area]); }
+
+function current_admin(): ?array
+{
+    if (empty($_SESSION['admin_id'])) return null;
+    return one('SELECT * FROM admins WHERE id = ?', [$_SESSION['admin_id']]);
+}
+function require_admin(): array
+{
+    if (!is_installed()) redirect(url('install.php'));
+    $a = current_admin();
+    if (!$a) redirect(url('admin/login.php'));
+    return $a;
+}
+function current_client(): ?array
+{
+    if (empty($_SESSION['client_id'])) return null;
+    return one('SELECT * FROM clients WHERE id = ? AND active = 1', [$_SESSION['client_id']]);
+}
+function require_client(bool $allowPwChange = false): array
+{
+    if (!is_installed()) redirect(url('install.php'));
+    $c = current_client();
+    if (!$c) redirect(url('espace/login.php'));
+    if (!$allowPwChange && (int) $c['must_change_pw'] === 1) redirect(url('espace/compte.php?first=1'));
+    return $c;
+}
+
+function random_password(int $len = 10): string
+{
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    $p = '';
+    for ($i = 0; $i < $len; $i++) $p .= $chars[random_int(0, strlen($chars) - 1)];
+    return $p;
+}
+
+// ---------- Dates ----------
+const FR_MONTHS = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const FR_DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+
+function fr_date(?string $iso, bool $withDay = false): string
+{
+    if (!$iso) return '';
+    $t = strtotime($iso);
+    if (!$t) return e($iso);
+    $s = (int) date('j', $t) . ' ' . FR_MONTHS[(int) date('n', $t)] . ' ' . date('Y', $t);
+    return $withDay ? FR_DAYS[(int) date('w', $t)] . ' ' . $s : $s;
+}
+function fr_short(?string $iso): string { return $iso ? date('d/m/Y', strtotime($iso)) : ''; }
+function days_until(string $iso): int { return (int) floor((strtotime($iso) - strtotime(date('Y-m-d'))) / 86400); }
+
+// ---------- Envoi de fichiers ----------
+const IMG_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+const VIDEO_TYPES = ['video/mp4' => 'mp4', 'video/webm' => 'webm', 'video/quicktime' => 'mov'];
+
+/** Normalise un champ <input type=file multiple> en liste de fichiers. */
+function files_list(string $field): array
+{
+    if (empty($_FILES[$field])) return [];
+    $f = $_FILES[$field];
+    if (!is_array($f['name'])) return [$f];
+    $out = [];
+    foreach ($f['name'] as $i => $n) {
+        $out[$i] = ['name' => $n, 'type' => $f['type'][$i], 'tmp_name' => $f['tmp_name'][$i], 'error' => $f['error'][$i], 'size' => $f['size'][$i]];
+    }
+    return $out;
+}
+
+/**
+ * Enregistre un fichier envoyé. Retourne [chemin relatif, 'photo'|'video'] ou null.
+ * Les images sont réduites à 1800 px max (si GD est disponible).
+ */
+function save_upload(array $file, string $subdir, bool $allowVideo = false): ?array
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) return null;
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: '';
+    $kind = null;
+    if (isset(IMG_TYPES[$mime])) { $kind = 'photo'; $ext = IMG_TYPES[$mime]; }
+    elseif ($allowVideo && isset(VIDEO_TYPES[$mime])) { $kind = 'video'; $ext = VIDEO_TYPES[$mime]; }
+    else return null;
+
+    $dir = UPLOAD_DIR . '/' . $subdir;
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    $name = date('Ymd-His') . '-' . bin2hex(random_bytes(5)) . '.' . $ext;
+    $dest = $dir . '/' . $name;
+
+    if ($kind === 'photo' && $ext !== 'gif' && function_exists('imagecreatefromstring')) {
+        $resized = resize_image($file['tmp_name'], $dest, $ext, 1800);
+        if (!$resized && !move_uploaded_file($file['tmp_name'], $dest)) return null;
+    } elseif (!move_uploaded_file($file['tmp_name'], $dest)) {
+        return null;
+    }
+    @chmod($dest, 0644);
+    return ['uploads/' . $subdir . '/' . $name, $kind];
+}
+
+function resize_image(string $src, string $dest, string $ext, int $max): bool
+{
+    $data = @file_get_contents($src);
+    if ($data === false) return false;
+    $img = @imagecreatefromstring($data);
+    if (!$img) return false;
+    // Corrige l'orientation des photos de téléphone
+    if ($ext === 'jpg' && function_exists('exif_read_data')) {
+        $exif = @exif_read_data($src);
+        $o = (int) ($exif['Orientation'] ?? 1);
+        if ($o === 3) $img = imagerotate($img, 180, 0);
+        elseif ($o === 6) $img = imagerotate($img, -90, 0);
+        elseif ($o === 8) $img = imagerotate($img, 90, 0);
+    }
+    $w = imagesx($img); $h = imagesy($img);
+    $r = min(1, $max / max($w, $h));
+    if ($r < 1) {
+        $nw = (int) round($w * $r); $nh = (int) round($h * $r);
+        $dst = imagecreatetruecolor($nw, $nh);
+        if ($ext === 'png' || $ext === 'webp') { imagealphablending($dst, false); imagesavealpha($dst, true); }
+        imagecopyresampled($dst, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        $img = $dst;
+    }
+    $ok = match ($ext) {
+        'png' => imagepng($img, $dest, 7),
+        'webp' => function_exists('imagewebp') ? imagewebp($img, $dest, 82) : false,
+        default => imagejpeg($img, $dest, 84),
+    };
+    return (bool) $ok;
+}
+
+function delete_upload(?string $rel): void
+{
+    if (!$rel || !str_starts_with($rel, 'uploads/') || str_contains($rel, '..')) return;
+    $p = APP_DIR . '/' . $rel;
+    if (is_file($p)) @unlink($p);
+}
+
+// ---------- Métier ----------
+const STATES = ['ok' => 'Bon état', 'surv' => 'À surveiller', 'rep' => 'À réparer'];
+const STATUSES = ['planned' => 'Planifiée', 'done' => 'Réalisée', 'cancelled' => 'Annulée'];
+const FAMILIES = [
+    'rower' => 'Rameurs', 'ski' => 'SkiErg', 'bike' => 'Vélos', 'treadmill' => 'Tapis de course',
+    'strength' => 'StrengthErg', 'other' => 'Autres appareils',
+];
+const FAMILY_ONE = [
+    'rower' => 'Rameur', 'ski' => 'SkiErg', 'bike' => 'Vélo', 'treadmill' => 'Tapis',
+    'strength' => 'StrengthErg', 'other' => 'Appareil',
+];
+
+function state_badge(string $s): string { return '<span class="badge st-' . e($s) . '">' . e(STATES[$s] ?? $s) . '</span>'; }
+function status_badge(string $s): string { return '<span class="badge sta-' . e($s) . '">' . e(STATUSES[$s] ?? $s) . '</span>'; }
+
+/** Notification e-mail à l'administrateur (silencieuse si l'hébergeur bloque mail()). */
+function notify_admin(string $subject, string $body): void
+{
+    $to = setting('notify_email', setting('contact_email'));
+    if (!$to || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
+    $from = setting('contact_email');
+    $headers = "Content-Type: text/plain; charset=UTF-8\r\n";
+    if ($from && filter_var($from, FILTER_VALIDATE_EMAIL)) $headers .= "From: GymRénov <{$from}>\r\n";
+    @mail($to, '=?UTF-8?B?' . base64_encode('[GymRénov] ' . $subject) . '?=', $body, $headers);
+}
+
+function pending_requests_count(): int { return (int) val("SELECT COUNT(*) FROM requests WHERE status = 'pending'"); }
+function unread_messages_count(): int { return (int) val("SELECT COUNT(*) FROM messages WHERE is_read = 0"); }
+
+const FR_MONTHS_SHORT = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+/** Tri SQL des familles dans l'ordre logique (rameurs, SkiErg, vélos…) – alias de table « m ». */
+const FAM_ORDER = "CASE m.family WHEN 'rower' THEN 1 WHEN 'ski' THEN 2 WHEN 'bike' THEN 3 WHEN 'treadmill' THEN 4 WHEN 'strength' THEN 5 ELSE 6 END";

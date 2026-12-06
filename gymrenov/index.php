@@ -58,7 +58,7 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
 
 <header class="nav">
   <div class="wrap">
-    <a class="nav-logo" href="#top"><img src="assets/img/logo-dark.png" alt="GymRénov" width="168" height="42"></a>
+    <a class="nav-logo" href="#top"><img src="<?= e(site_logo()) ?>" alt="GymRénov" width="168" height="42" style="object-fit:contain"></a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#methode">Méthode</a>
       <a href="#formules">Formules</a>
@@ -91,7 +91,7 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
     </div>
     <div class="hero-visual" aria-hidden="true">
       <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div>
-      <?= machine_svg('rower') ?>
+      <?php if (site_img('img_hero_visual')): ?><img class="hv-img" src="<?= e(site_img('img_hero_visual')) ?>" alt=""><?php else: ?><?= machine_svg('rower') ?><?php endif; ?>
       <?= lcd('Rapport photo', '100%', 'à chaque passage') ?>
       <div class="lcd l2"><span class="lcd-lbl">Arrêt pendant vos cours</span><span class="lcd-big">0 min</span></div>
     </div>
@@ -106,14 +106,14 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
       <p>Chaque machine est traitée de la même façon, passage après passage, et chaque étape est tracée dans votre espace client.</p>
     </div>
     <div class="steps">
-      <?php foreach ($steps as [$t, $d]): ?>
-        <article class="step reveal"><h3><?= e($t) ?></h3><p><?= e($d) ?></p></article>
+      <?php foreach ($steps as $si => [$t, $d]): ?>
+        <article class="step reveal<?= site_img('img_step_' . ($si + 1)) ? ' has-img' : '' ?>"><?php if (site_img('img_step_' . ($si + 1))): ?><img class="step-img" src="<?= e(site_img('img_step_' . ($si + 1))) ?>" alt="<?= e($t) ?>" loading="lazy"><?php endif; ?><h3><?= e($t) ?></h3><p><?= e($d) ?></p></article>
       <?php endforeach; ?>
     </div>
   </div>
 </section>
 
-<section class="sec alt">
+<section class="sec alt" id="presentation">
   <div class="wrap about">
     <div class="reveal">
       <p class="kicker">Pourquoi entretenir</p>
@@ -141,8 +141,9 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
       <h2>Choisissez votre <em>rythme.</em></h2>
     </div>
     <div class="offers">
-      <?php foreach ($offers as [$name, $price, $unit, $desc, $hl]): ?>
+      <?php foreach ($offers as $oi => [$name, $price, $unit, $desc, $hl]): ?>
         <article class="offer reveal<?= trim($hl) === '1' ? ' hl' : '' ?>">
+          <?php if (site_img('img_offer_' . ($oi + 1))): ?><img class="offer-img" src="<?= e(site_img('img_offer_' . ($oi + 1))) ?>" alt="<?= e($name) ?>" loading="lazy"><?php endif; ?>
           <h3><?= e($name) ?></h3>
           <p class="price"><?= e($price) ?></p>
           <p class="unit"><?= e($unit) ?></p>
@@ -150,6 +151,7 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
         </article>
       <?php endforeach; ?>
     </div>
+    <?php if (site_img('img_prices')): ?><img class="prices-img reveal" src="<?= e(site_img('img_prices')) ?>" alt="" loading="lazy"><?php endif; ?>
     <?php if ($prices): ?>
     <div class="tablewrap reveal">
       <table class="ptable">
@@ -203,6 +205,9 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
       </ul>
       <a class="btn" href="espace/login.php"><?= icon('lock', 18) ?> Accéder à mon espace</a>
     </div>
+    <?php if (site_img('img_portal')): ?>
+    <div class="reveal"><img class="portal-img" src="<?= e(site_img('img_portal')) ?>" alt="Espace client GymRénov" loading="lazy"></div>
+    <?php else: ?>
     <div class="mock reveal" aria-hidden="true">
       <div class="mock-top"><i></i><i></i><i></i></div>
       <div class="mock-cal">
@@ -216,6 +221,7 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
         <?= lcd('À jour', '18/18') ?>
       </div>
     </div>
+    <?php endif; ?>
   </div>
 </section>
 
@@ -228,6 +234,7 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
     </div>
     <div class="contact">
       <div class="cinfo reveal">
+        <?php if (site_img('img_contact')): ?><img class="contact-img" src="<?= e(site_img('img_contact')) ?>" alt="GymRénov" loading="lazy"><?php endif; ?>
         <a class="cline" href="tel:<?= e($tel) ?>"><span class="fi"><?= icon('phone', 22) ?></span><div><small>Téléphone</small><b><?= e($phone) ?></b></div></a>
         <a class="cline" href="mailto:<?= e($mail) ?>"><span class="fi"><?= icon('mail', 22) ?></span><div><small>E-mail</small><b style="font-size:20px"><?= e($mail) ?></b></div></a>
         <div class="cline"><span class="fi"><?= icon('pin', 22) ?></span><div><small>Zone d’intervention</small><b style="font-size:18px"><?= e(setting('zone')) ?></b></div></div>
@@ -254,7 +261,7 @@ $tel = preg_replace('/[^0-9+]/', '', $phone); if (str_starts_with($tel, '0')) $t
 
 <footer class="foot">
   <div class="wrap">
-    <img src="assets/img/logo-dark.png" alt="GymRénov" width="140" height="35">
+    <img src="<?= e(site_logo()) ?>" alt="GymRénov" width="140" height="35" style="object-fit:contain">
     <span><?= e(setting('footer_text')) ?> · <?= e(setting('brands')) ?></span>
     <span><a href="espace/login.php">Espace client</a> · <a href="admin/login.php">Administration</a><?php if (setting('legal_text')): ?> · <a href="#" data-open="legal">Mentions légales</a><?php endif; ?> · © <?= date('Y') ?> GymRénov</span>
   </div>

@@ -11,7 +11,7 @@ define('APP_DIR', dirname(__DIR__));
 define('DATA_DIR', APP_DIR . '/data');
 define('UPLOAD_DIR', APP_DIR . '/uploads');
 define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
-define('APP_VERSION', '2.3.0');
+define('APP_VERSION', '2.4.0');
 
 date_default_timezone_set('Europe/Paris');
 mb_internal_encoding('UTF-8');
@@ -421,3 +421,33 @@ function series_label(?string $seriesId): string
     $days = parse_days($s['days'] ?? '');
     return (REPEATS[$s['step']][0] ?? 'Série') . ($days ? ', ' . days_label($days) : '') . ($s['active'] ? ($s['until'] ? ' jusqu’au ' . fr_short($s['until']) : ' · sans fin') : ' · arrêtée');
 }
+
+// ---------- Images du site vitrine ----------
+/**
+ * Emplacements d'images modifiables dans Administration → Site vitrine.
+ * clé du réglage => [rubrique, nom, conseil, vidéo acceptée, ancre sur le site]
+ */
+function site_image_slots(): array
+{
+    $lines = fn(string $k) => array_values(array_filter(array_map('trim', explode("\n", setting($k)))));
+    $slots = [
+        'img_logo' => ['Accueil', 'Logo', 'En haut et en bas du site. PNG à fond transparent conseillé.', false, 'top'],
+        'hero_media' => ['Accueil', 'Fond de l’accueil', 'Photo ou vidéo en plein écran, derrière le grand titre.', true, 'top'],
+        'img_hero_visual' => ['Accueil', 'Image à droite du titre', 'Remplace le rameur dessiné. Photo carrée conseillée (une machine, toi en intervention…).', false, 'top'],
+    ];
+    foreach ($lines('steps') as $i => $l) {
+        $slots['img_step_' . ($i + 1)] = ['Présentation', 'Étape ' . ($i + 1) . ' : ' . explode('|', $l)[0], 'Photo en haut de la carte de l’étape.', false, 'methode'];
+    }
+    $slots['about_media'] = ['Présentation', 'Grande image : ' . setting('about_title'), 'Grande image à côté du texte (le vélo dessiné par défaut). Photo ou vidéo.', true, 'presentation'];
+    foreach ($lines('offers') as $i => $l) {
+        $slots['img_offer_' . ($i + 1)] = ['Formules et tarifs', 'Formule : ' . explode('|', $l)[0], 'Photo en haut de la carte de la formule.', false, 'formules'];
+    }
+    $slots['img_prices'] = ['Formules et tarifs', 'Image au-dessus de la grille tarifaire', 'Bandeau large (format paysage).', false, 'formules'];
+    $slots['img_portal'] = ['Espace client et contact', 'Image de l’espace client', 'Remplace la maquette de calendrier (ex. capture d’écran de l’espace client sur téléphone).', false, 'espace'];
+    $slots['img_contact'] = ['Espace client et contact', 'Image de la section contact', 'Photo de toi, de ton véhicule, d’une intervention…', false, 'contact'];
+    return $slots;
+}
+
+function site_img(string $key): string { return setting($key); }
+function site_logo(): string { return setting('img_logo') ?: 'assets/img/logo-dark.png'; }
+function is_video_path(string $p): bool { return (bool) preg_match('/\.(mp4|webm|mov)$/i', $p); }

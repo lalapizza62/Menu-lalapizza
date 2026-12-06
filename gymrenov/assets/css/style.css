@@ -507,3 +507,22 @@ a.cline:hover{border-color:var(--brand)}
 .days-edit summary{cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:14px;list-style:none}
 .days-edit summary::-webkit-details-marker{display:none}
 .days-form{margin-top:8px}
+
+/* ---------- Admin : images du site, section par section ---------- */
+.slot-g{font-size:20px;margin:22px 0 10px;display:flex;align-items:center;gap:10px;text-transform:uppercase;letter-spacing:.5px}
+.slot-g::before{content:"";width:4px;height:18px;border-radius:2px;background:linear-gradient(var(--brand2),var(--brand))}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.slot .mv{height:160px}
+.slot .mbody{gap:10px}
+.slot-def{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--dim)}
+.slot-up label.btn{cursor:pointer}
+
+/* ---------- Site public : images ajoutées depuis l'admin ---------- */
+.hero-visual .hv-img{position:absolute;inset:12%;width:76%;height:76%;object-fit:cover;border-radius:50%;border:1px solid rgba(255,255,255,.12);box-shadow:0 0 0 8px rgba(228,80,27,.08),0 0 60px rgba(228,80,27,.45)}
+.step-img{display:block;max-width:none;width:calc(100% + 44px);margin:-26px -22px 18px;height:150px;object-fit:cover;border-bottom:1px solid var(--line)}
+.offer-img{display:block;max-width:none;width:calc(100% + 52px);margin:-30px -26px 6px;height:160px;object-fit:cover;border-radius:22px 22px 0 0}
+.prices-img{display:block;width:100%;max-height:300px;object-fit:cover;border-radius:20px;border:1px solid var(--line);margin:34px 0 18px}
+.portal-img{display:block;width:100%;border-radius:22px;border:1px solid var(--line2);box-shadow:0 50px 100px -40px rgba(0,0,0,.9),0 0 0 1px rgba(228,80,27,.12)}
+.contact-img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:18px;border:1px solid var(--line)}
+.step.has-img::before{position:absolute;top:14px;left:18px;z-index:1;margin:0;font-size:44px;-webkit-text-stroke:1px rgba(255,255,255,.9);text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.offer.hl::before{z-index:2}

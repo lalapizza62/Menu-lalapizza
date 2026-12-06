@@ -53,6 +53,30 @@ if (is_post()) {
         if (!$n && !$bad) flash('Aucun fichier sélectionné.', 'err');
         redirect('site.php#galerie');
     }
+    if (in_array($action, ['slot_upload', 'slot_pick', 'slot_clear'], true)) {
+        $slots = site_image_slots();
+        $key = post('slot');
+        if (!isset($slots[$key])) redirect('site.php#images');
+        $old = setting($key);
+        $new = null;
+        if ($action === 'slot_upload') {
+            $r = save_upload($_FILES['file'] ?? [], 'site', $slots[$key][3]);
+            if (!$r) { flash('Fichier refusé : formats acceptés JPG, PNG, WEBP' . ($slots[$key][3] ? ', MP4, WEBM, MOV' : '') . ' — ou fichier trop lourd (' . ini_get('upload_max_filesize') . ' max).', 'err'); redirect('site.php#s-' . $key); }
+            $new = $r[0];
+        } elseif ($action === 'slot_pick') {
+            $g = one('SELECT file, type FROM gallery WHERE id = ?', [(int) post('gid')]);
+            if (!$g || ($g['type'] === 'video' && !$slots[$key][3])) { flash('Choisissez une photo de la galerie.', 'err'); redirect('site.php#s-' . $key); }
+            $new = $g['file'];
+        } else {
+            $new = '';
+        }
+        set_setting($key, $new);
+        // L'ancien fichier envoyé directement ici est supprimé s'il ne sert plus nulle part
+        if ($old && $old !== $new && str_starts_with($old, 'uploads/site/') && !one('SELECT id FROM gallery WHERE file = ?', [$old])
+            && !val('SELECT COUNT(*) FROM settings WHERE v = ?', [$old])) delete_upload($old);
+        flash($new === '' ? 'Image retirée : l’illustration d’origine est rétablie.' : 'Image mise à jour : « ' . $slots[$key][1] . ' ».');
+        redirect('site.php#s-' . $key);
+    }
     $g = one('SELECT * FROM gallery WHERE id = ?', [(int) post('gid')]);
     if ($g) {
         if ($action === 'gsave') {
@@ -61,7 +85,7 @@ if (is_post()) {
         } elseif ($action === 'gdelete') {
             delete_upload($g['file']);
             q('DELETE FROM gallery WHERE id = ?', [$g['id']]);
-            foreach (['hero_media', 'about_media'] as $k) if (setting($k) === $g['file']) set_setting($k, '');
+            foreach (array_keys(site_image_slots()) as $k) if (setting($k) === $g['file']) set_setting($k, '');
             flash('Élément supprimé.', 'info');
         } elseif ($action === 'hero' || $action === 'about') {
             $k = $action . '_media';
@@ -77,8 +101,58 @@ shell_start('admin', 'Site vitrine', 'site', $a);
 ?>
 <p class="row-actions" style="margin:-10px 0 20px"><a class="btn ghost sm" href="../index.php" target="_blank" rel="noopener"><?= icon('external', 16) ?> Voir le site public</a></p>
 
+<!-- ============ Images, section par section ============ -->
+<?php
+$slots = site_image_slots();
+$groups = [];
+foreach ($slots as $k => $sl) $groups[$sl[0]][$k] = $sl;
+$photos = array_filter($gallery, fn($x) => $x['type'] !== 'video');
+?>
+<h2 class="section-t" id="images" style="margin-top:0"><?= icon('image', 24) ?> Images du site, section par section</h2>
+<p class="muted" style="margin:-6px 0 14px">Chaque emplacement du site public a sa propre image. Envoyez une photo depuis votre téléphone ou votre ordinateur, ou reprenez-en une de la galerie. « Rétablir » remet l’illustration d’origine.</p>
+<nav class="row-actions" style="margin-bottom:16px" aria-label="Rubriques">
+  <?php foreach (array_keys($groups) as $gname): ?><a class="btn ghost sm" href="#g-<?= e(md5($gname)) ?>"><?= e($gname) ?></a><?php endforeach; ?>
+  <a class="btn ghost sm" href="#galerie">Galerie (Réalisations)</a>
+</nav>
+<?php foreach ($groups as $gname => $list): ?>
+  <h3 class="slot-g" id="g-<?= e(md5($gname)) ?>"><?= e($gname) ?></h3>
+  <div class="slots">
+  <?php foreach ($list as $k => [, $label, $hint, $video, $anchor]): $cur = setting($k); ?>
+    <article class="mcard slot" id="s-<?= e($k) ?>">
+      <div class="mv<?= $cur ? ' has-photo' : '' ?>" style="position:relative<?= $k === 'img_logo' && $cur ? ';background:#0B0C0E' : '' ?>">
+        <?php if ($cur && is_video_path($cur)): ?><video src="<?= e(url($cur)) ?>#t=0.5" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>
+        <?php elseif ($cur): ?><img src="<?= e(url($cur)) ?>" alt="" loading="lazy" style="<?= $k === 'img_logo' ? 'object-fit:contain;padding:18px' : '' ?>">
+        <?php else: ?><span class="slot-def"><?= icon('image', 28) ?><small>Illustration d’origine</small></span><?php endif; ?>
+        <span class="num"><?= $cur ? ($video && is_video_path($cur) ? 'Vidéo' : 'Photo') : 'Par défaut' ?></span>
+      </div>
+      <div class="mbody">
+        <div><h3 style="font-size:19px"><?= e($label) ?></h3><p class="hint" style="margin:4px 0 0"><?= e($hint) ?></p></div>
+        <form method="post" enctype="multipart/form-data" class="slot-up">
+          <?= csrf_field() ?><input type="hidden" name="action" value="slot_upload"><input type="hidden" name="slot" value="<?= e($k) ?>">
+          <label class="btn sm"><?= icon('plus', 16) ?> <?= $cur ? 'Changer' : 'Ajouter' ?> <?= $video ? 'une photo / vidéo' : 'une photo' ?>
+            <input type="file" name="file" accept="image/*<?= $video ? ',video/mp4,video/webm,video/quicktime' : '' ?>" hidden onchange="this.form.submit()"></label>
+        </form>
+        <?php if ($photos || ($video && $gallery)): ?>
+        <form method="post" class="row-actions" style="gap:6px">
+          <?= csrf_field() ?><input type="hidden" name="action" value="slot_pick"><input type="hidden" name="slot" value="<?= e($k) ?>">
+          <select name="gid" aria-label="Choisir dans la galerie" style="flex:1;min-width:0" onchange="if(this.value)this.form.submit()">
+            <option value="">… ou choisir dans la galerie</option>
+            <?php foreach ($gallery as $gi): if ($gi['type'] === 'video' && !$video) continue; ?><option value="<?= (int) $gi['id'] ?>"><?= e(($gi['type'] === 'video' ? '🎬 ' : '') . ($gi['title'] ?: basename($gi['file']))) ?></option><?php endforeach; ?>
+          </select>
+        </form>
+        <?php endif; ?>
+        <div class="row-actions" style="gap:6px">
+          <a class="btn ghost sm" href="../index.php#<?= e($anchor) ?>" target="_blank" rel="noopener"><?= icon('external', 14) ?> Voir</a>
+          <?php if ($cur): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="slot_clear"><input type="hidden" name="slot" value="<?= e($k) ?>"><button class="btn ghost sm" type="submit" data-confirm="Retirer cette image et remettre l’illustration d’origine ?">Rétablir</button></form><?php endif; ?>
+        </div>
+      </div>
+    </article>
+  <?php endforeach; ?>
+  </div>
+<?php endforeach; ?>
+
 <!-- ============ Galerie ============ -->
-<h2 class="section-t" id="galerie" style="margin-top:0"><?= icon('image', 24) ?> Photos et vidéos</h2>
+<h2 class="section-t" id="galerie"><?= icon('image', 24) ?> Galerie « Réalisations » (photos et vidéos)</h2>
 <form class="card" method="post" enctype="multipart/form-data">
   <?= csrf_field() ?><input type="hidden" name="action" value="upload">
   <div class="grid g3" style="align-items:end">

@@ -60,6 +60,31 @@ Ton appli iPhone et le site partagent les mêmes **clients**, **machines** et **
 - Devis, factures Qonto, contrats et inventaires restent dans l'appli (la clé Qonto de l'appli reste dans le téléphone). Une **sauvegarde complète** de l'appli est envoyée chaque jour sur le site. Les 20 dernières sont téléchargeables dans Administration → Appli iPhone.
 - Le site doit être en **https** (certificat SSL IONOS activé). Sinon l'iPhone refuse la connexion.
 
+## Changer les images du site public
+
+Va dans **Administration → Site vitrine → « Images du site, section par section »**. Chaque endroit du site a sa carte :
+- **Accueil :**
+  - le logo
+  - le fond (photo ou vidéo)
+  - l'image ronde à droite du titre, à la place du rameur dessiné
+- **Présentation :**
+  - une photo par étape de la méthode
+  - la grande image « Un parc machine qui tourne… », à la place du vélo dessiné
+- **Formules et tarifs :**
+  - une photo par formule
+  - un bandeau au-dessus de la grille de prix
+- **Espace client et contact :**
+  - l'image de l'espace client, à la place de la maquette
+  - une photo dans la partie contact
+
+Sur chaque carte :
+- **Ajouter / Changer** : envoie une photo depuis le téléphone ou l'ordinateur.
+- **… ou choisir dans la galerie** : reprend une photo déjà envoyée.
+- **Voir** : ouvre le site à cet endroit.
+- **Rétablir** : remet l'illustration d'origine.
+
+Les photos des **Réalisations** se gèrent juste en dessous, dans la **Galerie**.
+
 ## Exporter en PDF ou en image
 
 Un bouton **PDF / image** est disponible :

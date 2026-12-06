@@ -56,6 +56,7 @@
       const actions = $('#ev-actions', dlg); actions.hidden = !ev.canChange;
       $$('input[name=intervention_id]', dlg).forEach(i => i.value = id);
       const fd = $('#rq-date-in', dlg); if (fd) { fd.value = ev.date; fd.min = ev.today; }
+      const dh = $('#rq-days', dlg); if (dh) { dh.hidden = !ev.days; dh.textContent = ev.days ? 'Passages habituels : ' + ev.days + '.' : ''; }
       const ft = $('#rq-time', dlg); if (ft) ft.value = ev.time || '';
       const fp = $('#rq-title', dlg); if (fp) fp.value = ev.title;
       const fdt = $('#rq-details', dlg); if (fdt) fdt.value = ev.details || '';

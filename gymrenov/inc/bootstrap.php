@@ -11,7 +11,7 @@ define('APP_DIR', dirname(__DIR__));
 define('DATA_DIR', APP_DIR . '/data');
 define('UPLOAD_DIR', APP_DIR . '/uploads');
 define('DB_FILE', DATA_DIR . '/gymrenov.sqlite');
-define('APP_VERSION', '2.0.0');
+define('APP_VERSION', '2.1.0');
 
 date_default_timezone_set('Europe/Paris');
 mb_internal_encoding('UTF-8');
@@ -347,13 +347,53 @@ function nth_date(string $start, string $repeat, int $n): string
 }
 function cal_days(int $y, int $m): int { return (int) date('t', mktime(0, 0, 0, $m, 1, $y)); }
 
+/** Jours de la semaine (0 = dimanche … 6 = samedi), dans l'ordre lundi → dimanche. */
+const WEEKDAYS = [1 => 'Lundi', 2 => 'Mardi', 3 => 'Mercredi', 4 => 'Jeudi', 5 => 'Vendredi', 6 => 'Samedi', 0 => 'Dimanche'];
+const WEEKDAYS_SHORT = [1 => 'lun.', 2 => 'mar.', 3 => 'mer.', 4 => 'jeu.', 5 => 'ven.', 6 => 'sam.', 0 => 'dim.'];
+
+/** "6,0" → [6, 0] ; liste vide = n'importe quel jour. */
+function parse_days($v): array
+{
+    $out = [];
+    foreach (is_array($v) ? $v : explode(',', (string) $v) as $d) if (is_numeric($d) && (int) $d >= 0 && (int) $d <= 6) $out[(int) $d] = (int) $d;
+    return array_values($out);
+}
+
+/**
+ * Cale une date sur le jour autorisé le plus proche (au plus 3 jours avant ou après ;
+ * à égalité, le jour d'avant). Sans jour imposé, la date ne bouge pas.
+ */
+function snap_day(string $date, array $days): string
+{
+    if (!$days || in_array((int) date('w', strtotime($date)), $days, true)) return $date;
+    foreach ([-1, 1, -2, 2, -3, 3] as $o) {
+        $d = date('Y-m-d', strtotime("$date $o days"));
+        if (in_array((int) date('w', strtotime($d)), $days, true)) return $d;
+    }
+    return $date;
+}
+
+/** Date de la n-ième intervention d'une série, calée sur ses jours autorisés. */
+function series_date(array $s, int $n): string
+{
+    return snap_day(nth_date($s['start_date'], $s['step'], $n), parse_days($s['days'] ?? ''));
+}
+
+function days_label(array $days): string
+{
+    if (!$days) return '';
+    $names = [];
+    foreach (WEEKDAYS as $k => $l) if (in_array($k, $days, true)) $names[] = count($days) === 1 ? mb_strtolower($l) : WEEKDAYS_SHORT[$k];
+    return count($days) === 1 ? 'le ' . $names[0] : implode(' / ', $names);
+}
+
 /** Crée les interventions manquantes d'une série jusqu'à sa date de fin (ou un an à l'avance si elle est sans fin). */
 function fill_series(array $s): int
 {
     $limit = $s['until'] ?: date('Y-m-d', strtotime('+' . SERIES_HORIZON_DAYS . ' days'));
     $n = (int) $s['last_n']; $added = 0;
     while ($added < 400) {
-        $d = nth_date($s['start_date'], $s['step'], $n + 1);
+        $d = series_date($s, $n + 1);
         if ($d > $limit) break;
         $n++;
         q('INSERT INTO interventions(client_id, date, time, title, details, status, series_id, created_at) VALUES(?,?,?,?,?,?,?,?)',
@@ -369,7 +409,7 @@ function extend_series(): void
 {
     $horizon = date('Y-m-d', strtotime('+' . (SERIES_HORIZON_DAYS - 7) . ' days'));
     foreach (all("SELECT * FROM series WHERE until IS NULL AND active = 1") as $s) {
-        if (nth_date($s['start_date'], $s['step'], (int) $s['last_n'] + 1) <= $horizon) fill_series($s);
+        if (series_date($s, (int) $s['last_n'] + 1) <= $horizon) fill_series($s);
     }
 }
 
@@ -378,5 +418,6 @@ function series_label(?string $seriesId): string
     if (!$seriesId) return '';
     $s = one('SELECT * FROM series WHERE id = ?', [$seriesId]);
     if (!$s) return 'Série';
-    return (REPEATS[$s['step']][0] ?? 'Série') . ($s['active'] ? ($s['until'] ? ' jusqu’au ' . fr_short($s['until']) : ' · sans fin') : ' · arrêtée');
+    $days = parse_days($s['days'] ?? '');
+    return (REPEATS[$s['step']][0] ?? 'Série') . ($days ? ', ' . days_label($days) : '') . ($s['active'] ? ($s['until'] ? ' jusqu’au ' . fr_short($s['until']) : ' · sans fin') : ' · arrêtée');
 }

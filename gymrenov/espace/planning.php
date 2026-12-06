@@ -69,6 +69,7 @@ foreach (array_merge($monthEvents, $upcoming) as $ev) {
         'canChange' => $ev['status'] === 'planned' && $ev['date'] >= $today,
         'reportUrl' => $ev['status'] === 'done' ? 'historique.php?id=' . $id . '#r' . $id : '',
         'today' => $today,
+        'days' => $ev['series_id'] ? days_label(parse_days((string) val('SELECT days FROM series WHERE id = ?', [$ev['series_id']]))) : '',
     ];
 }
 foreach ($monthEvents as &$ev) $ev['pending'] = isset($pending[$ev['id']]);
@@ -116,7 +117,7 @@ shell_start('client', 'Mon planning', 'planning', $c);
         <?= csrf_field() ?><input type="hidden" name="intervention_id"><input type="hidden" name="kind" value="date">
         <hr class="sep">
         <div class="grid g2">
-          <div class="field"><label class="f" for="rq-date-in">Nouvelle date souhaitée</label><input id="rq-date-in" type="date" name="new_date" required></div>
+          <div class="field"><label class="f" for="rq-date-in">Nouvelle date souhaitée</label><input id="rq-date-in" type="date" name="new_date" required><p class="hint" id="rq-days" hidden></p></div>
           <div class="field"><label class="f" for="rq-time">Heure (facultatif)</label><input id="rq-time" type="time" name="new_time"></div>
         </div>
         <div class="field"><label class="f" for="rq-msg1">Message pour GymRénov</label><textarea id="rq-msg1" name="message" rows="2" placeholder="Ex. : compétition dans la box ce jour-là."></textarea></div>

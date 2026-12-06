@@ -486,3 +486,24 @@ a.cline:hover{border-color:var(--brand)}
 .ev span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
 .ev small{display:block;font:700 10.5px var(--fm);color:var(--muted);letter-spacing:0}
 @media (max-width:760px){.ev span{display:none}}
+
+/* ---------- Jours possibles (séries) ---------- */
+.wdays{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.wdays label{cursor:pointer;position:relative}
+.wdays input{position:absolute;opacity:0;width:1px;height:1px}
+.wdays span{display:flex;align-items:center;justify-content:center;min-width:52px;height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line2);
+  background:var(--bg2);font:700 14px var(--fc);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);transition:all .15s}
+.wdays label:hover span{border-color:var(--brand);color:var(--ink)}
+.wdays input:checked + span{background:linear-gradient(180deg,var(--brand2),var(--brand));border-color:transparent;color:#fff;box-shadow:0 6px 18px -8px var(--brand-glow)}
+.wdays input:focus-visible + span{outline:2px solid var(--brand2);outline-offset:2px}
+.wdays label:nth-last-child(-n+2) span{border-style:dashed}
+.wdays label:nth-last-child(-n+2) input:checked + span{border-style:solid}
+.preview{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}
+.preview .pv{font:600 13px var(--fm);letter-spacing:-.3px;padding:6px 10px;border-radius:9px;background:var(--lcd);color:var(--lcd-ink);box-shadow:inset 0 2px 5px rgba(0,0,0,.25)}
+.preview .pv b{font-weight:700;text-transform:uppercase}
+.preview .pv.moved{outline:2px solid var(--brand);outline-offset:-2px}
+.preview .pv.more{background:none;box-shadow:none;color:var(--dim)}
+.days-edit{margin-top:8px}
+.days-edit summary{cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:14px;list-style:none}
+.days-edit summary::-webkit-details-marker{display:none}
+.days-form{margin-top:8px}

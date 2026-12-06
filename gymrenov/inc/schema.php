@@ -90,12 +90,16 @@ SQL);
         $st = $pdo->prepare('INSERT INTO models(family, brand, name, sort) VALUES(?,?,?,?)');
         foreach ($seed as $i => $m) $st->execute([$m[0], $m[1], $m[2], $i]);
     }
+    if ($ver < 3) {
+        if (!isset(table_columns($pdo, 'series')['days'])) $pdo->exec('ALTER TABLE series ADD COLUMN days TEXT');
+        if ($ver >= 2) $pdo->exec('PRAGMA user_version = 3');
+    }
     if ($ver < 2) {
         // Lien entre le catalogue du site et les modèles de l'appli Devis / Intervention
         foreach (APP_MODEL_MAP as $appId => [$brand, $name]) {
             $pdo->prepare('UPDATE models SET app_id = ? WHERE app_id IS NULL AND brand = ? AND name = ?')->execute([$appId, $brand, $name]);
         }
-        $pdo->exec('PRAGMA user_version = 2');
+        $pdo->exec('PRAGMA user_version = 3');
     }
 }
 

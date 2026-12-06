@@ -102,6 +102,16 @@ function shell_start(string $area, string $title, string $active, array $user): 
   <?= flashes() ?>
 <?php }
 
+/** Cases à cocher des jours de la semaine (lundi → dimanche). */
+function weekday_chips(array $checked): string
+{
+    $h = '<div class="wdays" role="group" aria-label="Jours possibles">';
+    foreach (WEEKDAYS as $k => $l) {
+        $h .= '<label><input type="checkbox" name="days[]" value="' . $k . '"' . (in_array($k, $checked, true) ? ' checked' : '') . '><span title="' . e($l) . '">' . e(mb_substr($l, 0, 3)) . '</span></label>';
+    }
+    return $h . '</div>';
+}
+
 function short_label(string $l): string
 {
     $map = ['Devis & intervention' => 'Devis', 'Mes documents' => 'Documents', 'Tableau de bord' => 'Accueil', 'Mon planning' => 'Planning', 'Mon matériel' => 'Matériel', 'Mon compte' => 'Compte', 'Catalogue machines' => 'Machines', 'Site vitrine' => 'Site'];

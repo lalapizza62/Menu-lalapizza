@@ -1,0 +1,397 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2C547B28A90F2239A7901BB7 /* Vue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79E1FFC2E383D59DB7EB67CD /* Vue.swift */; };
+		6854CB915D8940F685ADBBF9 /* Coach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66E27D7ABDEE7ED7C1BD965C /* Coach.swift */; };
+		8DBDB485CBCA07786E9BFCB0 /* Coffre.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358B9BD32DF45949D4093271 /* Coffre.swift */; };
+		8F29F8F9288D606557267091 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0614C1A2FCAF5AF09F9B233 /* Foundation.framework */; };
+		8F82530B330FD258C51C3BD2 /* CoachPhotoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB086E964B266EA714A214CC /* CoachPhotoApp.swift */; };
+		9C507941261360FF151BA287 /* DirectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FC04567DD92C64F6960969F /* DirectView.swift */; };
+		BB1B85B78DCB44370A898039 /* AutresVues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8780BCA2469DB498920179AB /* AutresVues.swift */; };
+		D86EDBC74436D4ADD4664D87 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C72356D5F9DDEFDF17C1EE34 /* Assets.xcassets */; };
+		DB27A1AEAD4E4871E082F12C /* ClientCanon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0571CB48F24E298861FAB09F /* ClientCanon.swift */; };
+		E03133BE0A71B5B58BA5CAED /* PriseDeVue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FD87E369FFC8E83B55DBCB /* PriseDeVue.swift */; };
+		EBAEC28D6D5BC85E8AA86592 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FD6771E930E774EE4BDFD81 /* Studio.swift */; };
+		FB572D770FB486D4E4F09293 /* Constat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E9A61CD00BFCC45CE493F10 /* Constat.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		03FD87E369FFC8E83B55DBCB /* PriseDeVue.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PriseDeVue.swift; sourceTree = "<group>"; };
+		0571CB48F24E298861FAB09F /* ClientCanon.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClientCanon.swift; sourceTree = "<group>"; };
+		0F319699FD6031E2EE29FD28 /* CoachPhoto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CoachPhoto.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1E9A61CD00BFCC45CE493F10 /* Constat.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Constat.swift; sourceTree = "<group>"; };
+		358B9BD32DF45949D4093271 /* Coffre.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Coffre.swift; sourceTree = "<group>"; };
+		3FC04567DD92C64F6960969F /* DirectView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DirectView.swift; sourceTree = "<group>"; };
+		4FD6771E930E774EE4BDFD81 /* Studio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		66E27D7ABDEE7ED7C1BD965C /* Coach.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Coach.swift; sourceTree = "<group>"; };
+		79E1FFC2E383D59DB7EB67CD /* Vue.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Vue.swift; sourceTree = "<group>"; };
+		8780BCA2469DB498920179AB /* AutresVues.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutresVues.swift; sourceTree = "<group>"; };
+		B0614C1A2FCAF5AF09F9B233 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		BB086E964B266EA714A214CC /* CoachPhotoApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoachPhotoApp.swift; sourceTree = "<group>"; };
+		C72356D5F9DDEFDF17C1EE34 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E0545D3DE1577C88E9BB482D /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		45E08F3F6D69DEB4C6000E5A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8F29F8F9288D606557267091 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3D7DFF8B2AE7F9959A24D8CB /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				F3F4AB8EAE6252EF7C477F8E /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		691AF1D4DBD913A66005FD06 /* Moteur */ = {
+			isa = PBXGroup;
+			children = (
+				0571CB48F24E298861FAB09F /* ClientCanon.swift */,
+				66E27D7ABDEE7ED7C1BD965C /* Coach.swift */,
+				1E9A61CD00BFCC45CE493F10 /* Constat.swift */,
+				03FD87E369FFC8E83B55DBCB /* PriseDeVue.swift */,
+			);
+			name = Moteur;
+			path = Moteur;
+			sourceTree = "<group>";
+		};
+		85C5731DDFF630A94FB49A2B /* CoachPhoto */ = {
+			isa = PBXGroup;
+			children = (
+				A3B920E178DDE3C4B83DCE0E /* App */,
+				691AF1D4DBD913A66005FD06 /* Moteur */,
+				C72356D5F9DDEFDF17C1EE34 /* Assets.xcassets */,
+				E0545D3DE1577C88E9BB482D /* Info.plist */,
+			);
+			name = CoachPhoto;
+			path = CoachPhoto;
+			sourceTree = "<group>";
+		};
+		A3B920E178DDE3C4B83DCE0E /* App */ = {
+			isa = PBXGroup;
+			children = (
+				8780BCA2469DB498920179AB /* AutresVues.swift */,
+				BB086E964B266EA714A214CC /* CoachPhotoApp.swift */,
+				358B9BD32DF45949D4093271 /* Coffre.swift */,
+				3FC04567DD92C64F6960969F /* DirectView.swift */,
+				4FD6771E930E774EE4BDFD81 /* Studio.swift */,
+				79E1FFC2E383D59DB7EB67CD /* Vue.swift */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+		ACA1084AB1F6C15E0A421B85 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0F319699FD6031E2EE29FD28 /* CoachPhoto.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AFDD7C1405485AE2FE4A62E4 = {
+			isa = PBXGroup;
+			children = (
+				ACA1084AB1F6C15E0A421B85 /* Products */,
+				3D7DFF8B2AE7F9959A24D8CB /* Frameworks */,
+				85C5731DDFF630A94FB49A2B /* CoachPhoto */,
+			);
+			sourceTree = "<group>";
+		};
+		F3F4AB8EAE6252EF7C477F8E /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				B0614C1A2FCAF5AF09F9B233 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		DBD3970B1BCAD7D73F025ABC /* CoachPhoto */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3B408DAD7F55B81767F9CA16 /* Build configuration list for PBXNativeTarget "CoachPhoto" */;
+			buildPhases = (
+				5AAB0E62F291D11C92E96B19 /* Sources */,
+				45E08F3F6D69DEB4C6000E5A /* Frameworks */,
+				AEEF3025D0161531ED241309 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CoachPhoto;
+			productName = CoachPhoto;
+			productReference = 0F319699FD6031E2EE29FD28 /* CoachPhoto.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3F559EFAB7F2C3C3ECD705AF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 642C39C8BD67CD790869BA17 /* Build configuration list for PBXProject "CoachPhoto" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AFDD7C1405485AE2FE4A62E4;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = ACA1084AB1F6C15E0A421B85 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DBD3970B1BCAD7D73F025ABC /* CoachPhoto */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AEEF3025D0161531ED241309 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D86EDBC74436D4ADD4664D87 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5AAB0E62F291D11C92E96B19 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BB1B85B78DCB44370A898039 /* AutresVues.swift in Sources */,
+				8F82530B330FD258C51C3BD2 /* CoachPhotoApp.swift in Sources */,
+				8DBDB485CBCA07786E9BFCB0 /* Coffre.swift in Sources */,
+				9C507941261360FF151BA287 /* DirectView.swift in Sources */,
+				EBAEC28D6D5BC85E8AA86592 /* Studio.swift in Sources */,
+				2C547B28A90F2239A7901BB7 /* Vue.swift in Sources */,
+				DB27A1AEAD4E4871E082F12C /* ClientCanon.swift in Sources */,
+				6854CB915D8940F685ADBBF9 /* Coach.swift in Sources */,
+				FB572D770FB486D4E4F09293 /* Constat.swift in Sources */,
+				E03133BE0A71B5B58BA5CAED /* PriseDeVue.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		17080E5769CF3ACF82F83B3C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		68451EE40A0532977FB2F127 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CoachPhoto/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Coach photo";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pour recevoir les photos de ton Canon et changer ses réglages.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.coachphoto.r6;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D0342743762F7D75DEE55D69 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E70355A84BCA4BFC426BBD51 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CoachPhoto/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Coach photo";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pour recevoir les photos de ton Canon et changer ses réglages.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.coachphoto.r6;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3B408DAD7F55B81767F9CA16 /* Build configuration list for PBXNativeTarget "CoachPhoto" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E70355A84BCA4BFC426BBD51 /* Release */,
+				68451EE40A0532977FB2F127 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		642C39C8BD67CD790869BA17 /* Build configuration list for PBXProject "CoachPhoto" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				17080E5769CF3ACF82F83B3C /* Debug */,
+				D0342743762F7D75DEE55D69 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3F559EFAB7F2C3C3ECD705AF /* Project object */;
+}

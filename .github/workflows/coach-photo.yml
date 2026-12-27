@@ -1,0 +1,31 @@
+name: Coach photo iPhone
+on:
+  push:
+    paths: ["ios/CoachPhoto/**", ".github/workflows/coach-photo.yml"]
+permissions:
+  contents: read
+jobs:
+  verifier:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults: { run: { working-directory: ios/CoachPhoto } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tester le moteur contre un faux Canon
+        run: |
+          python3 Tests/MoteurTests/faux_canon.py 18080 Tests/MoteurTests/exemple.jpg &
+          python3 Tests/MoteurTests/faux_canon.py 18081 Tests/MoteurTests/exemple.jpg auth &
+          sleep 2; CANON_TEST=18080,18081 swift test
+      - name: Compiler pour iPhone
+        run: xcodebuild -project CoachPhoto.xcodeproj -scheme CoachPhoto -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Lancer dans le simulateur
+        run: |
+          xcodebuild -project CoachPhoto.xcodeproj -scheme CoachPhoto -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds CODE_SIGNING_ALLOWED=NO build -quiet
+          ID=$(xcrun simctl list devices available | grep -m1 'iPhone 1' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID
+          xcrun simctl install $ID /tmp/ds/Build/Products/Debug-iphonesimulator/CoachPhoto.app
+          xcrun simctl launch $ID fr.coachphoto.r6 -demo; sleep 12
+          xcrun simctl io $ID screenshot /tmp/ecran.png
+          xcrun simctl spawn $ID launchctl list | grep fr.coachphoto.r6
+      - uses: actions/upload-artifact@v4
+        with: { name: ecran, path: /tmp/ecran.png }

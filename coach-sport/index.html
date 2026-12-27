@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mon coach sport</title>
-<meta name="claude:search" content="Application de coaching sportif en français. On y ajoute des photos de son physique, ses mesures, ses repas et ses exercices en texte, photo ou vidéo ; Claude repère les points faibles, reconnaît et corrige les exercices, puis écrit un programme à cocher série par série. Fond rouge avec une silhouette musculaire en couleurs. Carnet de musculation, coach fitness, suivi d'entraînement.">
+<meta name="claude:search" content="Application de coaching sportif en français. On y dicte ou photographie ses infos pour remplir son profil, et on y ajoute des photos de son physique, ses mesures, ses repas et ses exercices en texte, photo ou vidéo ; Claude repère les points faibles, reconnaît et corrige les exercices, puis écrit un programme à cocher série par série. Fond rouge avec une silhouette musculaire en couleurs. Carnet de musculation, coach fitness, suivi d'entraînement.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b0b0e);--ink:light-dark(#2b0d10,#fbeae4);--mute:light-dark(#7a5355,#c9a19d);--soft:light-dark(#fdeee8,#32161b);--line:light-dark(#ecd2c9,#56292f);--red:light-dark(#b81d2c,#ff7d80);--hero:light-dark(#b81d2c,#6d111c);--btn:#b81d2c;--yel:#ffd23f;--blu:#2456d6;--blut:light-dark(#2456d6,#9db7ff)}
@@ -62,6 +62,8 @@ details summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px}
 table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td button.link{padding:4px}
 .msg{padding:12px 16px;border-radius:14px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere}.msg.user{justify-self:end;background:var(--btn);color:#fff}.msg.assistant{justify-self:start;background:var(--soft)}
 #toast{position:fixed;top:14px;left:50%;translate:-50% 0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:9;font-weight:600;max-width:92vw}
+.new{border-color:var(--blut);box-shadow:0 0 0 2px var(--blut)}button.mic{justify-self:start;min-height:44px;padding:8px 14px}button.mic[aria-pressed=true]{background:var(--blu);color:#fff}
+.better button.mic{background:var(--bg)}.better button.mic[aria-pressed=true]{background:var(--blu)}
 .chk{display:flex;gap:10px;align-items:center;font-weight:500}.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--btn)}
 @media(max-width:560px){header .in{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:4px}h1{font-size:32px}header p{font-size:15px}}
 </style></head><body>
@@ -102,6 +104,12 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 </section>
 
 <section id="t-corps" hidden>
+ <div class="stackv better"><h2 style="margin:0">Je remplis pour toi</h2>
+  <p style="margin:0">Dicte tout en vrac, ou envoie une photo : balance, carnet, bilan de la salle, plan alimentaire. Je range chaque info dans la bonne case, tu vérifies avant d'enregistrer.</p>
+  <label>Parle ou écris<textarea id="libre" placeholder="Ex. : j'ai 40 ans, je fais 1 m 78 pour 82 kilos, j'ai une barre de traction, mal au genou gauche, le matin je mange…"></textarea></label>
+  <p class="mute" id="mictip" style="margin:0">Pour dicter sur téléphone : touche la case, puis le micro de ton clavier.</p>
+  <label class="pick" style="background:var(--bg)"><span id="lpl">Ajouter des photos</span><input type="file" id="lfile" accept="image/*" multiple></label>
+  <div class="row"><button id="blibre">Remplir les cases</button></div><div class="status" id="s-libre" style="background:var(--bg)"></div><div id="lres"></div></div>
  <form id="fprofil"><h2>Ton profil</h2><div class="grid">
   <label>Âge<input id="p-age" type="number" inputmode="numeric" min="10" max="99"></label>
   <label>Sexe<select id="p-sexe"><option value="">Non précisé</option><option>Homme</option><option>Femme</option></select></label>
@@ -308,6 +316,35 @@ TÂCHE : donne ton avis sur son alimentation par rapport à son objectif, son po
 Réponds seulement avec ce JSON : {"resume":"2 phrases","calories":"ex. 2100 à 2400 kcal","proteines":"ex. 110 à 130 g","bien":["..."],"changer":["..."],"journee":[{"moment":"Matin","repas":"..."}]}`,rim);
   if(!r)return;rDirty=false;put('repas',{at:Date.now(),texte:t,r});rim=[];$('rfile').value='';$('rpl').textContent='Ajouter des photos du plan ou des repas'});
 
+/* Remplissage par la voix ou par photo */
+let lim=[];const NP={age:'Âge',sexe:'Sexe',taille:'Taille',niveau:'Niveau',jours:'Séances par semaine',duree:'Durée',objectif:'Objectif',materiel:'Matériel',blessures:'Douleurs'};
+const lname=()=>$('lpl').textContent=lim.length?`${lim.length} photo${lim.length>1?'s prêtes':' prête'}`:'Ajouter des photos';
+$('lfile').onchange=async e=>{try{lim=[];for(const f of [...e.target.files].slice(0,maxImg||4))lim.push(await photo(f))}catch{toast('Une photo ne s’ouvre pas.')}e.target.value='';lname()};
+const opts=k=>$('p-'+k).tagName==='SELECT'?[...$('p-'+k).options].map(o=>o.value||o.text).join('|'):null;
+$('blibre').onclick=e=>lock(e.target,async()=>{const t=$('libre').value.trim();if(!t&&!lim.length)return err($('s-libre'),'Dicte quelque chose ou ajoute une photo.');
+  const r=await ask($('s-libre'),'Je remplis les cases…',`TÂCHE : range dans un formulaire ce que la personne a dicté (la dictée peut contenir des fautes de reconnaissance) et ce qui se lit sur ses photos.
+Texte dicté : ${JSON.stringify(t.slice(0,8000)||'rien')}. ${lim.length?lim.length+' photo(s) jointe(s).':''}
+Déjà dans le formulaire : ${JSON.stringify(Object.fromEntries(PF.map(k=>[k,$('p-'+k).value])))}
+Ne mets que les cases dont l'information est donnée ou lisible. N'invente et ne devine rien, surtout pas un poids ou une mesure d'après l'apparence. Convertis : taille du corps en cm (1 m 78 = 178), poids en kg. "taille" dans profil = la hauteur ; "taille" dans mesures = le tour de taille. Si plusieurs dates, garde la plus récente. Pour materiel et blessures, renvoie le contenu complet, ancien et nouveau. "repas" : ce qui est mangé ou le plan alimentaire, recopié au propre par moment de la journée. "a_verifier" : ce qui est illisible ou douteux.
+Valeurs permises : sexe ${opts('sexe')} ; niveau ${opts('niveau')} ; jours ${opts('jours')} ; duree ${opts('duree')} ; objectif ${opts('objectif')}.
+Réponds seulement avec ce JSON, sans les cases inconnues : {"profil":{"age":0,"sexe":"","taille":0,"niveau":"","jours":"","duree":"","objectif":"","materiel":"","blessures":""},"mesures":{"poids":0,"poitrine":0,"taille":0,"hanches":0,"bras":0,"cuisse":0,"mollet":0},"repas":"","a_verifier":["..."]}`,lim,lim.length?'complex':undefined);
+  if(!r)return;const done=[];let fp=0,fm=0,fr=0;const mark=x=>x.classList.add('new');document.querySelectorAll('.new').forEach(x=>x.classList.remove('new'));
+  for(const k of PF){let v=r.profil?.[k];if(v==null||v===''||v===0)continue;const x=$('p-'+k);v=String(v);if(x.tagName==='SELECT'&&![...x.options].some(o=>o.value===v))continue;if(['age','taille'].includes(k)&&!(v=num(v)))continue;if(x.value===String(v)&&S.profil)continue;x.value=v;mark(x);fp=1;done.push(`${NP[k]} : ${v}`)}
+  for(const k in MES){const v=num(r.mesures?.[k]);if(!v)continue;$('m-'+k).value=String(v).replace('.',',');mark($('m-'+k));fm=1;done.push(`${MES[k]} : ${String(v).replace('.',',')}`)}
+  if(typeof r.repas==='string'&&r.repas.trim()){const o=$('rtxt').value.trim();$('rtxt').value=(o?o+'\n\n':'')+r.repas.trim();mark($('rtxt'));fr=1;rDirty=true;done.push('Repas ajoutés plus bas')}
+  if(fp)pDirty=true;
+  $('lres').innerHTML=(done.length?`<h3>J'ai rempli</h3>${li(done)}`:'<p>Je n’ai trouvé aucune information à ranger. Précise un peu, ou reprends la photo de plus près.</p>')+(arr(r.a_verifier).length?`<h3>À vérifier</h3>${li(r.a_verifier)}`:'')+(done.length?'<div class="row"><button id="lok">C’est bon, enregistrer</button></div><p class="mute">Une erreur ? Corrige la case entourée en bleu plus bas, puis enregistre.</p>':'');
+  if(!done.length)return;lim=[];lname();$('libre').value='';
+  $('lok').onclick=()=>{if(fp)$('fprofil').requestSubmit();if(fm)$('fmes').requestSubmit();if(fr){rDirty=false;put('repas',{...(S.repas||{}),at:Date.now(),texte:$('rtxt').value.trim()})}document.querySelectorAll('.new').forEach(x=>x.classList.remove('new'));$('lres').innerHTML='';toast('Tout est enregistré.')}});
+/* Micro, là où la page y a droit (navigateur sur ordinateur) */
+self.claude?.use?.('dictation').then(d=>{if(!d)return;let on=null;const lab=(b,x)=>{b.textContent=x?'Arrêter la dictée':'Dicter';b.setAttribute('aria-pressed',!!x)};
+  $('mictip').textContent='Touche « Dicter » et parle.';
+  document.querySelectorAll('textarea').forEach(x=>{const b=document.createElement('button');b.type='button';b.className='alt mic';lab(b,0);x.closest('label').after(b);
+    b.onclick=()=>{if(on){const same=on.b===b;d.stop();if(same)return;return toast('Dictée arrêtée. Touche encore pour dicter ici.')}on={x,b};lab(b,1);d.start().catch(e=>{lab(b,0);on=null;if(e?.code==='not_granted')document.querySelectorAll('.mic').forEach(m=>m.hidden=true);if(e?.code!=='dismissed')toast('Le micro n’est pas disponible. Utilise celui de ton clavier.')})}});
+  d.onPartial(({text})=>{if(on)on.b.textContent='Arrêter : '+text.slice(-40)});
+  d.onFinal(({text})=>{if(!on)return;const x=on.x;x.value=(x.value.trim()+' '+text.trim()).trim();x.dispatchEvent(new Event('input',{bubbles:true}));on.b.textContent='Arrêter la dictée'});
+  d.onState(({state})=>{if(state==='idle'&&on){lab(on.b,0);on=null}})}).catch(()=>{});
+
 $('fchat').onsubmit=e=>{e.preventDefault();const m=$('cmsg').value.trim();if(!m)return;const el=$('s-chat');if(!sample)return err(el,'Claude n’est pas disponible dans cette vue.');if(busy)return toast('Une analyse est déjà en cours.');
   lock($('bchat'),async()=>{const t=[...arr(S.chat?.t),{role:'user',content:m.slice(0,6000)}].slice(-30);while(t[0].role!=='user')t.shift();S.chat={t};rChat();chatBusy=busy=true;$('cmsg').value='';el.className='status';el.innerHTML='<span>Je réfléchis…</span><button class="alt" type="button">Arrêter</button>';const ctl=new AbortController;el.lastChild.onclick=()=>ctl.abort();let b;let out='';
     try{const r=await sample([{role:'user',content:RULES+'\n\n'+ctx()+'\n\nRéponds aux messages suivants comme son coach : réponse courte, concrète, texte simple sans Markdown ni tableau.'},...t],{cache:false,signal:ctl.signal,onText:({text})=>{if(!b){b=document.createElement('div');b.className='msg assistant';$('msgs').append(b)}b.textContent=text}});out=r.text;el.textContent=''}
@@ -327,7 +364,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(d.del)sure(b,()=>{if(d.del==='bilans'&&assets)Object.values(S.bilans.find(x=>x.id===d.id)?.photos||{}).forEach(i=>assets.delete(i).catch(()=>toast('Une photo n’a pas pu être supprimée.')));del(d.del,d.id)})});
 
 /* Démarrage. Une mise à jour de la page ne doit rien effacer de ce qui est en train d'être écrit. */
-const FI=['envie','bnote','etxt','cmsg','rtxt',...PF.map(k=>'p-'+k),...Object.keys(MES).map(k=>'m-'+k)];
+const FI=['libre','envie','bnote','etxt','cmsg','rtxt',...PF.map(k=>'p-'+k),...Object.keys(MES).map(k=>'m-'+k)];
 self.claude?.hot?.snapshot(()=>({tab,pDirty,rDirty,f:FI.map(i=>[i,$(i).value])}));
 const boot=d=>{if(d?.f){pDirty=!!d.pDirty;rDirty=!!d.rDirty;d.f.forEach(([i,v])=>{if((i.startsWith('p-')&&!pDirty)||(i==='rtxt'&&!rDirty))return;const x=$(i);if(x)x.value=v})}render();go(d?.tab||location.hash.slice(1),false)};
 self.claude?.hot?.ready?self.claude.hot.ready(boot):boot({});

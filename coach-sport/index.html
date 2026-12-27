@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mon coach sport</title>
-<meta name="claude:search" content="Application de coaching sportif en français. On y dicte ou photographie ses infos pour remplir son profil, et on y ajoute des photos de son physique, ses mesures, ses repas et ses exercices en texte, photo ou vidéo ; Claude repère les points faibles, reconnaît et corrige les exercices, puis écrit un programme à cocher série par série. Des courbes suivent la moyenne du poids et les mensurations. On coche ou photographie aussi ses barres, disques et haltères. Un guide du périnée pour homme et femme a son minuteur. Fond rouge avec une silhouette musculaire en couleurs. Carnet de musculation, coach fitness, suivi d'entraînement.">
+<meta name="claude:search" content="Application de coaching sportif en français. On y dicte ou photographie ses infos pour remplir son profil, et on y ajoute des photos de son physique, ses mesures, ses repas et ses exercices en texte, photo ou vidéo ; Claude repère les points faibles, reconnaît et corrige les exercices, puis écrit un programme à cocher série par série. Des courbes suivent la moyenne du poids et les mensurations. On coche ou photographie aussi ses barres, disques et haltères. On peut aussi analyser le physique d'un ami, à part. Un guide du périnée pour homme et femme a son minuteur. Fond rouge avec une silhouette musculaire en couleurs. Carnet de musculation, coach fitness, suivi d'entraînement.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b0b0e);--ink:light-dark(#2b0d10,#fbeae4);--mute:light-dark(#7a5355,#c9a19d);--soft:light-dark(#fdeee8,#32161b);--line:light-dark(#ecd2c9,#56292f);--red:light-dark(#b81d2c,#ff7d80);--hero:light-dark(#b81d2c,#6d111c);--btn:#b81d2c;--yel:#ffd23f;--blu:#2456d6;--blut:light-dark(#2456d6,#9db7ff)}
@@ -101,6 +101,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
   <div class="row"><button id="bbilan">Analyser mon physique</button></div><div class="status" id="s-bilan"></div></div>
  <div id="bres"></div></div>
  <div id="bhist"></div>
+ <div class="better row" style="justify-content:space-between"><div style="flex:1 1 200px"><h3>Analyser un ami</h3><p class="mute" style="margin:4px 0 0">Le même bilan pour quelqu'un d'autre, sans toucher à tes données.</p></div><button data-go="ami">Ouvrir</button></div>
 </section>
 
 <section id="t-exos" hidden>
@@ -147,6 +148,19 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
   <label class="pick"><span id="rpl">Ajouter des photos du plan ou des repas</span><input type="file" id="rfile" accept="image/*" multiple></label>
   <div class="row"><button id="brepas">Analyser mes repas</button></div><div class="status" id="s-repas"></div>
   <div class="better"><h3>Convertir cru et cuit</h3><div class="grid" style="margin-top:10px"><label>Aliment<select id="cv-a"></select></label><label>Poids (g)<input id="cv-g" inputmode="decimal" value="100"></label><label>Pesé<select id="cv-s"><option value="cru">Cru</option><option value="cuit">Cuit</option></select></label></div><p class="big" id="cv-r" style="margin:14px 0 4px;font-size:24px" aria-live="polite"></p><p class="mute" style="margin:0">Valeur approchée : ça varie avec le temps de cuisson et l'eau absorbée ou perdue.</p></div></div><div id="rres"></div></div>
+</section>
+
+<section id="t-ami" hidden>
+ <div class="two"><div class="stackv"><div class="row"><button class="link" data-go="bilan">Retour à mon physique</button></div><h2>La personne</h2>
+  <div class="grid"><label>Prénom ou surnom<input id="a-nom" autocomplete="off"></label><label>Âge<input id="a-age" type="number" inputmode="numeric" min="18" max="99"></label>
+  <label>Sexe<select id="a-sexe"><option value="">Non précisé</option><option>Homme</option><option>Femme</option></select></label><label>Niveau<select id="a-niveau"><option>Débutant</option><option>Intermédiaire</option><option>Confirmé</option></select></label>
+  <label>Objectif<select id="a-objectif"><option>Prendre du muscle</option><option>Perdre du gras</option><option>Perdre du gras et garder le muscle</option><option>Être plus fort</option><option>Être en forme</option></select></label></div>
+  <label>Matériel, douleurs, ou ce qu'elle veut améliorer<textarea id="a-note" placeholder="Ex. : va en salle 3 fois par semaine, mal au genou droit, veut un dos plus large"></textarea></label>
+  <h2>Ses photos</h2><p>Debout, relâché, lumière de face, en short ou en brassière. Une seule suffit, trois c'est plus précis.</p><div class="shots" id="ashots"></div>
+  <label class="chk"><input type="checkbox" id="a-ok"> Cette personne est majeure et d'accord pour que j'analyse ses photos</label>
+  <p class="mute" style="margin:0">Ses photos sont envoyées à Claude pour l'analyse, mais l'appli ne les enregistre pas. Seul le résultat est gardé, dans ton espace à toi.</p>
+  <div class="row"><button id="bami">Analyser son physique</button></div><div class="status" id="s-ami"></div></div><div id="ares"></div></div>
+ <div id="alist"></div>
 </section>
 
 <section id="t-materiel" hidden>
@@ -201,8 +215,8 @@ const K={trapezes:'M101 52L108 56C112 64 122 67 130 70C120 84 110 100 101 124Z',
 const fig=(set,c,name)=>{const h=`<path class="skin" d="${BODY}"/>`+Object.entries(set).map(([k,d])=>`<path class="m ${c[k]||''}" d="${d}"/>`).join('');return `<svg viewBox="18 4 164 380" role="img" aria-label="${name}"><ellipse class="skin" cx="100" cy="28" rx="15" ry="20"/><g>${h}</g><g transform="translate(200 0) scale(-1 1)">${h}</g></svg>`};
 
 /* Données */
-const S={profil:null,repas:null,prog:null,live:null,chat:null,mesures:[],bilans:[],exos:[],seances:[],perinee:[],materiel:null,idees:null,mphotos:[]};
-const DOCS=['profil','repas','prog','live','chat','materiel','idees'],LISTS=['mesures','bilans','exos','seances','perinee','mphotos'];
+const S={profil:null,repas:null,prog:null,live:null,chat:null,mesures:[],bilans:[],exos:[],seances:[],perinee:[],materiel:null,idees:null,mphotos:[],amis:[]};
+const DOCS=['profil','repas','prog','live','chat','materiel','idees'],LISTS=['mesures','bilans','exos','seances','perinee','mphotos','amis'];
 let db=null,base='',assetsP=Promise.resolve(null),assets=null,sample=null,maxImg=0,ready=false,liveMine=false,chatBusy=false;
 const chain={},last={};
 const ref=(n,id)=>id?db.doc(`${base}/lists/${n}/${id}`):db.doc(`${base}/${n}`);
@@ -259,14 +273,16 @@ const IC={seance:'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10',bilan:'M12 7a2.5 2.5 0 1
 const TN={seance:'Séance',bilan:'Physique',exos:'Exercices',corps:'Suivi',coach:'Coach'};
 $('tabs').innerHTML=Object.keys(TN).map(k=>`<button data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>${TN[k]}</button>`).join('');
 let tab='seance';
-const SUB=['perinee','materiel'];function go(t,top=true){if(!TN[t]&&!SUB.includes(t))t='seance';if(t!=='perinee')pend();tab=t;SUB.forEach(k=>$('t-'+k).hidden=t!==k);for(const k in TN){$('t-'+k).hidden=k!==t;document.querySelector(`[data-tab=${k}]`).toggleAttribute('aria-current',false);if(k===t)document.querySelector(`[data-tab=${k}]`).setAttribute('aria-current','page')}hero();if(top)scrollTo(0,0);if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='corps')drawW()}
+const SUB=['perinee','materiel','ami'];function go(t,top=true){if(!TN[t]&&!SUB.includes(t))t='seance';if(t!=='perinee')pend();tab=t;SUB.forEach(k=>$('t-'+k).hidden=t!==k);for(const k in TN){$('t-'+k).hidden=k!==t;document.querySelector(`[data-tab=${k}]`).toggleAttribute('aria-current',false);if(k===t)document.querySelector(`[data-tab=${k}]`).setAttribute('aria-current','page')}hero();if(top)scrollTo(0,0);if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='corps')drawW()}
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 
 /* Affichage */
-let exView=null,bView=null,jour=null;
+let exView=null,bView=null,jour=null,aView=null;
 function hero(){const b=(bView&&S.bilans.find(x=>x.id===bView))||S.bilans[0],c={};let t='Mon coach sport',p='Montre-moi ton physique et tes exercices, je te dis quoi travailler.',k='';
   const J=S.prog?.r?.jours?.[cur()];
-  if(tab==='materiel'){t='Mon matériel';p='Dis-moi ce que tu as et où tu t’entraînes : je ne te propose que des exercices faisables.'}
+  const mark=r=>{arr(r.forts).forEach(x=>MU[x.muscle]&&(c[x.muscle]='fort'));arr(r.faibles).forEach(x=>MU[x.muscle]&&(c[x.muscle]='faible'));k='<span class="tag faible">À travailler</span><span class="tag fort">Point fort</span>'};
+  if(tab==='ami'){const a=S.amis.find(x=>x.id===aView);t=a?a.nom:'Analyser un ami';p=a?`Bilan du ${day(a.at)}`:'Ses points faibles en jaune, ses points forts en bleu.';if(a)mark(a.r)}
+  else if(tab==='materiel'){t='Mon matériel';p='Dis-moi ce que tu as et où tu t’entraînes : je ne te propose que des exercices faisables.'}
   else if(tab==='perinee'){t='Le périnée';p='Le hamac de muscles au fond du bassin. Il retient l’urine et les gaz, soutient les organes et joue un rôle dans la sexualité.'}
   else if(tab==='seance'&&J){mus(J.muscles).forEach(m=>c[m]='faible');t=J.nom;p='En jaune, ce que tu travailles dans cette séance.'}
   else if(tab==='exos'&&exView?.length){exView.forEach(x=>mus(x.muscles_secondaires).forEach(m=>c[m]??='fort'));exView.forEach(x=>mus(x.muscles_principaux).forEach(m=>c[m]='faible'));t=exView.length>1?'Tes exercices':exView[0].nom;k='<span class="tag faible">Travaille surtout</span><span class="tag fort">Aide un peu</span>';p='Les muscles recrutés :'}
@@ -291,11 +307,12 @@ function rProg(){const P=S.prog?.r,js=arr(P?.jours);$('genh').textContent=js.len
   <details><summary>Pourquoi ce programme, et comment progresser</summary><p>${esc(P.resume)}</p><p>${esc(P.progression)}</p></details>`;hero()}
 const rHist=()=>{$('hist').innerHTML=S.seances.length?`<h2>Séances faites</h2>${S.seances.slice(0,20).map(s=>`<details><summary>${esc(day(s.at))}, ${esc(s.nom)}</summary><ul>${arr(s.exos).map(e=>`<li>${esc(e.nom)} : ${esc(arr(e.series).map(x=>x.reps+(x.charge?` à ${x.charge} kg`:'')).join(', '))}</li>`).join('')}</ul><p>${esc(s.ressenti)}${s.note?'. '+esc(s.note):''}</p><button class="link" data-del="seances" data-id="${esc(s.id)}">Supprimer</button></details>`).join('')}`:''};
 const blob=i=>/^[\w.-]+$/.test(i||'')?'/_blob/'+i:'';
+const bcorps=r=>`${arr(r.faibles).map(x=>`<div class="wk"><span class="tag faible">${esc(MU[x.muscle]||x.muscle)}</span><p>${esc(x.constat)}</p><p><b>À faire :</b> ${esc(x.action)}</p></div>`).join('')}
+  ${arr(r.forts).map(x=>`<div class="wk"><span class="tag fort">${esc(MU[x.muscle]||x.muscle)}</span><p>${esc(x.constat)}</p></div>`).join('')}
+  ${arr(r.posture).length?`<h3 style="margin-top:16px">Posture</h3>${li(r.posture)}`:''}${r.limites?`<p class="mute">${esc(r.limites)}</p>`:''}`;
 function rBilan(){const b=(bView&&S.bilans.find(x=>x.id===bView))||S.bilans[0];if(!b){$('bres').innerHTML='<h2>Ton résultat</h2><p>Tes points faibles s’afficheront en jaune sur la silhouette, tes points forts en bleu, avec quoi faire pour chacun.</p>';$('bhist').innerHTML='';return hero()}
   const r=b.r;$('bres').innerHTML=`<h2>${esc(r.titre||'Ton résultat')}</h2><p>${esc(r.resume)}</p>${r.evolution?`<div class="better"><h3>Depuis le dernier bilan</h3><p>${esc(r.evolution)}</p></div>`:''}
-  ${arr(r.faibles).map(x=>`<div class="wk"><span class="tag faible">${esc(MU[x.muscle]||x.muscle)}</span><p>${esc(x.constat)}</p><p><b>À faire :</b> ${esc(x.action)}</p></div>`).join('')}
-  ${arr(r.forts).map(x=>`<div class="wk"><span class="tag fort">${esc(MU[x.muscle]||x.muscle)}</span><p>${esc(x.constat)}</p></div>`).join('')}
-  ${arr(r.posture).length?`<h3 style="margin-top:16px">Posture</h3>${li(r.posture)}`:''}${r.limites?`<p class="mute">${esc(r.limites)}</p>`:''}<div class="row"><button data-go="seance">Passer au programme</button></div>`;
+  ${bcorps(r)}<div class="row"><button data-go="seance">Passer au programme</button></div>`;
   const ph=S.bilans.filter(x=>x.photos&&Object.keys(x.photos).length),a=ph.at(-1),z=ph[0],k=a&&z&&['face','profil','dos'].find(k=>a.photos[k]&&z.photos[k]);
   $('bhist').innerHTML=(k&&a!==z?`<h2>Avant et maintenant</h2><div class="ba"><figure style="margin:0"><img alt="Photo du premier bilan" src="${blob(a.photos[k])}">${esc(day(a.at))}</figure><figure style="margin:0"><img alt="Photo du dernier bilan" src="${blob(z.photos[k])}">${esc(day(z.at))}</figure></div>`:'')+`<h2 style="margin-top:24px">Tes bilans</h2>`+S.bilans.map(x=>`<div class="wk row" style="justify-content:space-between"><button class="link" data-bilan="${esc(x.id)}">${esc(day(x.at))}</button><button class="link" data-del="bilans" data-id="${esc(x.id)}">Supprimer</button></div>`).join('');hero()}
 const det=o=>{const d=o.detail,g=d?.reglages||o.reglages;return `${arr(g).length?`<div><b>Réglages</b>${li(g)}</div>`:''}${d?`${arr(d.etapes).length?`<div><b>Étape par étape</b><ol style="margin:6px 0 12px;padding-left:22px">${arr(d.etapes).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}${arr(d.erreurs).length?`<div><b>Erreurs à éviter</b>${li(d.erreurs)}</div>`:''}${d.facile?`<p style="margin:0"><b>Trop dur ?</b> ${esc(d.facile)}</p>`:''}${d.dur?`<p style="margin:0"><b>Trop facile ?</b> ${esc(d.dur)}</p>`:''}`:''}`};
@@ -344,7 +361,28 @@ function rRepas(){const r=S.repas?.r;$('rres').innerHTML=r?`<h2>Mon avis sur tes
 const rChat=()=>{if(chatBusy)return;$('msgs').innerHTML=arr(S.chat?.t).map(m=>`<div class="msg ${m.role==='user'?'user':'assistant'}">${esc(m.content)}</div>`).join('')};
 const PF=['age','sexe','taille','niveau','jours','duree','objectif','materiel','blessures'];let pDirty=false,rDirty=false;
 const rProfil=()=>{if(S.profil&&!pDirty)PF.forEach(k=>{if(S.profil[k]!=null)$('p-'+k).value=S.profil[k]})};
-function render(n){if(!n||n==='profil')rProfil();if(!n||n==='mesures')rMes();if(!n||n==='bilans')rBilan();if(!n||n==='exos')rExos();if(!n||n==='seances')rHist();if(!n||n==='repas'){rRepas();if(S.repas&&!rDirty)$('rtxt').value=S.repas.texte||''}if(!n||n==='prog'||n==='seances')rProg();if(!n||n==='chat')rChat();if(!n||n==='perinee'||n==='profil')rPer();if(!n||n==='materiel')rMat();if(!n||n==='mphotos')rTray();if(!n||n==='idees'||n==='materiel')rIdee();rStart()}
+function render(n){if(!n||n==='profil')rProfil();if(!n||n==='mesures')rMes();if(!n||n==='bilans')rBilan();if(!n||n==='exos')rExos();if(!n||n==='seances')rHist();if(!n||n==='repas'){rRepas();if(S.repas&&!rDirty)$('rtxt').value=S.repas.texte||''}if(!n||n==='prog'||n==='seances')rProg();if(!n||n==='chat')rChat();if(!n||n==='perinee'||n==='profil')rPer();if(!n||n==='materiel')rMat();if(!n||n==='mphotos')rTray();if(!n||n==='amis')rAmi();if(!n||n==='idees'||n==='materiel')rIdee();rStart()}
+
+/* Analyser un ami : rien n'entre dans les données de la personne qui utilise l'appli */
+const AF=['nom','age','sexe','niveau','objectif','note'],asel={face:null,profil:null,dos:null};
+const atxt=a=>[`Bilan de ${a.nom}, ${day(a.at)}`,a.r.titre,a.r.resume,a.r.evolution,'',...arr(a.r.faibles).map(x=>`À travailler, ${MU[x.muscle]||x.muscle} : ${x.constat} À faire : ${x.action}`),...arr(a.r.forts).map(x=>`Point fort, ${MU[x.muscle]||x.muscle} : ${x.constat}`),...arr(a.r.posture).map(x=>`Posture : ${x}`)].filter(x=>x!=null).join('\n');
+function rAmi(){const a=S.amis.find(x=>x.id===aView);$('ares').innerHTML=a?`<h2>${esc(a.r.titre||a.nom)}</h2><p>${esc(a.r.resume)}</p>${a.r.evolution?`<div class="better"><h3>Depuis le dernier bilan</h3><p>${esc(a.r.evolution)}</p></div>`:''}${bcorps(a.r)}<div class="row"><button data-acopy="1">Copier pour lui envoyer</button><button class="link" data-aredo="1">Refaire un bilan</button></div>`:'<h2>Son résultat</h2><p>Tu verras ses points forts, ses points faibles et quoi faire pour chacun. Tu pourras copier le texte pour lui envoyer.</p>';
+  $('alist').innerHTML=S.amis.length?`<h2>Bilans gardés</h2>${S.amis.map(x=>`<div class="wk row" style="justify-content:space-between"><button class="link" data-aopen="${esc(x.id)}">${esc(x.nom)}, ${esc(day(x.at))}</button><button class="link" data-del="amis" data-id="${esc(x.id)}">Supprimer</button></div>`).join('')}`:'';hero()}
+const ashot=(k,b)=>{asel[k]=b;const e=$('as-'+k);e.style.backgroundImage=b?`url(${URL.createObjectURL(b)})`:'';e.classList.toggle('on',!!b)};
+$('ashots').innerHTML=[['face','De face'],['profil','De profil'],['dos','De dos']].map(([k,n])=>`<label class="pick shot" id="as-${k}"><span>${n}</span><input type="file" accept="image/*" data-ash="${k}"></label>`).join('');
+$('ashots').onchange=async e=>{const k=e.target.dataset.ash,f=e.target.files[0];e.target.value='';if(!f)return;try{ashot(k,await photo(f))}catch{err($('s-ami'),'Cette photo ne s’ouvre pas. Fais une capture d’écran de la photo et ajoute la capture.')}};
+$('bami').onclick=e=>lock(e.target,async()=>{const el=$('s-ami'),i={};AF.forEach(k=>i[k]=$('a-'+k).value.trim());const ks=Object.keys(asel).filter(k=>asel[k]);
+  if(!i.nom)return err(el,'Écris son prénom ou un surnom.');if(!(+i.age>=18))return err(el,i.age?'Cette analyse est réservée aux personnes majeures.':'Indique son âge.');if(!ks.length)return err(el,'Ajoute au moins une photo.');if(!$('a-ok').checked)return err(el,'Coche la case pour confirmer que cette personne est majeure et d’accord.');
+  const old=S.amis.find(x=>x.nom.toLowerCase()===i.nom.toLowerCase()),r=await ask(el,'Je regarde ses photos…',`TÂCHE : un utilisateur demande un bilan physique pour un ami majeur qui a donné son accord. Parle de cette personne à la troisième personne par son prénom, sans supposer son genre s'il n'est pas précisé, avec respect : c'est elle qui lira le résultat.
+Personne (JSON) : ${JSON.stringify(i)}. Bilan précédent : ${old?JSON.stringify({date:day(old.at),...old.r}):'aucun'}.
+Photos dans cet ordre : ${ks.join(', ')}.
+N'analyse pas, renvoie faibles et forts vides et explique-le dans resume si : la personne paraît mineure, la photo semble prise à son insu, elle est nue, ou aucun corps n'est visible. N'essaie jamais d'identifier la personne.
+Sinon, repère 2 à 4 points faibles musculaires à travailler et 1 à 3 points forts, uniquement sur ce qui se voit. Pas de pourcentage de gras chiffré, pas de jugement sur la beauté. Pour chaque point faible : 1 ou 2 exercices avec séries, répétitions et réglages chiffrés, selon son niveau, son matériel et ses douleurs ; sans matériel connu, poids du corps. "evolution" seulement s'il y a un bilan précédent, sinon "".
+Réponds seulement avec ce JSON : {"titre":"constat principal en 8 mots maximum","resume":"2 ou 3 phrases","faibles":[{"muscle":"code","constat":"...","action":"..."}],"forts":[{"muscle":"code","constat":"..."}],"posture":["..."],"evolution":"","limites":"ce que les photos ne permettent pas de voir"}`,ks.map(k=>asel[k]),'complex');
+  if(!r)return;ks.forEach(k=>ashot(k,null));$('a-ok').checked=false;if(!arr(r.faibles).length&&!arr(r.forts).length)return err(el,r.resume||'Je n’ai pas pu analyser ces photos.');
+  aView=put('amis',{at:Date.now(),nom:i.nom.slice(0,60),info:i,r});rAmi();$('ares').scrollIntoView({block:'start'})});
+async function acopy(b){const a=S.amis.find(x=>x.id===aView);if(!a)return;try{await navigator.clipboard.writeText(atxt(a));toast('Copié. Colle-le dans un message.')}catch{const t=document.createElement('textarea');t.readOnly=true;t.rows=10;t.value=atxt(a);b.parentNode.after(t);t.select();toast('Copie le texte affiché.')}}
+function aredo(){const a=S.amis.find(x=>x.id===aView);if(!a)return;AF.forEach(k=>$('a-'+k).value=a.info?.[k]??'');scrollTo(0,0);toast('Ajoute ses nouvelles photos.')}
 
 /* Matériel */
 const LI={maison:'Maison',salle:'Salle de musculation',crossfit:'Box de crossfit',dehors:'Dehors, parc de street workout',course:'Course à pied',velo:'Vélo',natation:'Natation'};
@@ -554,7 +592,7 @@ function sure(b,f){if(b.dataset.sure){delete b.dataset.sure;f();return}const t=b
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.tab)go(d.tab);else if(d.tog)setn(d.tog,cnt(d.tog)?0:/^(disque|haltere):/.test(d.tog)?2:1);else if(d.step){const k=b.closest('.eq').dataset.k;setn(k,cnt(k)+ +d.step)}else if(d.addw)addw(d.addw);
   else if(d.gl){const g=new Set(gl());g.has(d.gl)?g.delete(d.gl):g.add(d.gl);if(!g.size)return toast('Garde au moins un endroit.');genL=g;rG()}
-  else if(d.qx){if(qrun)toast('Attends la fin de l’analyse.');else qdrop(d.qx)}else if(d.mdel)sure(b,()=>mdel(d.mdel));else if(d.home)lock(b,home);else if(d.orig){if(S.live&&Object.values(S.live.sets).some(x=>x.ok))return toast('Termine ou décoche la séance en cours avant.');swapDay(cur(),clean(S.prog.r.jours[cur()].orig))}
+  else if(d.qx){if(qrun)toast('Attends la fin de l’analyse.');else qdrop(d.qx)}else if(d.aopen){aView=d.aopen;rAmi();$('ares').scrollIntoView()}else if(d.acopy)acopy(b);else if(d.aredo)aredo();else if(d.mdel)sure(b,()=>mdel(d.mdel));else if(d.home)lock(b,home);else if(d.orig){if(S.live&&Object.values(S.live.sets).some(x=>x.ok))return toast('Termine ou décoche la séance en cours avant.');swapDay(cur(),clean(S.prog.r.jours[cur()].orig))}
   else if(d.px){px=d.px;rPer()}else if(d.pe){pend();pi=+d.pe;$('pph').textContent='Prêt';rPer()}else if(d.go){go(d.go);if(d.to)$(d.to).scrollIntoView()}else if(d.rng){rng=+d.rng;rMes()}
   else if(d.jour){if(S.live?.prog===S.prog.at&&S.live.jour!=d.jour){if(Object.values(S.live.sets).some(x=>x.ok))return toast('Termine ou décoche la séance en cours avant de changer.');S.live=null;del('live')}jour=+d.jour;rProg()}
   else if(d.ok){const r=b.closest('.set'),v=box(r.dataset.s);v.ok=!v.ok;b.setAttribute('aria-pressed',v.ok);if(v.ok){end=Date.now()+d.ok*1000;tm()}clearTimeout(lt);saveLive()}
@@ -566,7 +604,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(d.del)sure(b,()=>{if(d.del==='bilans'&&assets)Object.values(S.bilans.find(x=>x.id===d.id)?.photos||{}).forEach(i=>assets.delete(i).catch(()=>toast('Une photo n’a pas pu être supprimée.')));del(d.del,d.id)})});
 
 /* Démarrage. Une mise à jour de la page ne doit rien effacer de ce qui est en train d'être écrit. */
-const FI=['qtxt','libre','envie','bnote','etxt','cmsg','rtxt',...PF.map(k=>'p-'+k),...Object.keys(MES).map(k=>'m-'+k)];
+const FI=[...AF.map(k=>'a-'+k),'qtxt','libre','envie','bnote','etxt','cmsg','rtxt',...PF.map(k=>'p-'+k),...Object.keys(MES).map(k=>'m-'+k)];
 self.claude?.hot?.snapshot(()=>({tab,pDirty,rDirty,f:FI.map(i=>[i,$(i).value])}));
 const boot=d=>{if(d?.f){pDirty=!!d.pDirty;rDirty=!!d.rDirty;d.f.forEach(([i,v])=>{if((i.startsWith('p-')&&!pDirty)||(i==='rtxt'&&!rDirty))return;const x=$(i);if(x)x.value=v})}render();go(d?.tab||location.hash.slice(1),false)};
 self.claude?.hot?.ready?self.claude.hot.ready(boot):boot({});

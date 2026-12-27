@@ -210,8 +210,10 @@ final class Studio: ObservableObject {
                 faits.append("\(titre) \(v)")
             } catch { rates.append(titre) }
         }
-        message = (faits.isEmpty ? "" : "Réglé sur l'appareil : " + faits.joined(separator: ", ") + ".")
-            + (rates.isEmpty ? "" : "\nNon réglé : " + rates.joined(separator: ", ") + ". Mets la molette sur M, puis réessaie.")
+        var lignes: [String] = []
+        if !faits.isEmpty { lignes.append("Réglé sur l'appareil : \(faits.joined(separator: ", ")).") }
+        if !rates.isEmpty { lignes.append("Non réglé : \(rates.joined(separator: ", ")). Mets la molette sur M, puis réessaie.") }
+        message = lignes.joined(separator: "\n")
     }
 
     #if DEBUG

@@ -5,9 +5,9 @@ on:
 permissions:
   contents: read
 jobs:
-  verifier:
+  moteur:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 20
     defaults: { run: { working-directory: ios/CoachPhoto } }
     steps:
       - uses: actions/checkout@v4
@@ -16,8 +16,20 @@ jobs:
           python3 Tests/MoteurTests/faux_canon.py 18080 Tests/MoteurTests/exemple.jpg &
           python3 Tests/MoteurTests/faux_canon.py 18081 Tests/MoteurTests/exemple.jpg auth &
           sleep 2; CANON_TEST=18080,18081 swift test
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults: { run: { working-directory: ios/CoachPhoto } }
+    steps:
+      - uses: actions/checkout@v4
       - name: Compiler pour iPhone
         run: xcodebuild -project CoachPhoto.xcodeproj -scheme CoachPhoto -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build -quiet
+  simulateur:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults: { run: { working-directory: ios/CoachPhoto } }
+    steps:
+      - uses: actions/checkout@v4
       - name: Lancer dans le simulateur
         run: |
           xcodebuild -project CoachPhoto.xcodeproj -scheme CoachPhoto -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds CODE_SIGNING_ALLOWED=NO build -quiet
